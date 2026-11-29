@@ -1,0 +1,124 @@
+{
+  "name": "Save email attachments to your bucket",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Save email attachments to your bucket\n\nEvery attachment that reaches a mailbox is saved to a folder of your bucket, sorted by month. It works with any mailbox that offers IMAP, such as Gmail, iCloud or your own domain, and any bucket you connected to Nubbo: Amazon S3, Cloudflare R2, Wasabi, Backblaze B2 and more. Files travel straight from n8n to your storage provider through a presigned URL.\n\n### How it works\n1. **New email** watches the mailbox and downloads the attachments of each new email.\n2. **One item per attachment** splits them so each file is uploaded on its own. Emails without attachments stop here.\n3. **Upload to bucket** saves each file in `email-attachments/<year-month>/`. A file with a name already taken is kept as «name (1)».\n\n### What you need\n- Nubbo on the **Pro** or **Teams** plan\n- A self-hosted n8n with the community node `n8n-nodes-nubbo` (tested with 0.2.3 on n8n 2.48). Install it from Settings › Community nodes: https://docs.n8n.io/integrations/community-nodes/installation/\n- A Nubbo API key from **Settings › API** (Pro) or **Team › API** (Teams), saved in n8n as a **Nubbo API** credential\n- The key needs read and write access to the bucket\n- IMAP access to the mailbox with a password (Gmail and iCloud ask for an app password)\n\n### Set up\n1. In **New email**, create an IMAP credential for the mailbox. To watch a label or folder, change **Mailbox Name**.\n2. In **Upload to bucket**, pick the Nubbo API credential, the bucket, and change the folder if you like.\n3. Activate the workflow. New unread emails are saved from then on.\n\n### Good to know\n- Images in email signatures can arrive as attachments too. To skip them, add a Filter node on size or file type before the upload.\n- If an upload fails, that email is not tried again: the trigger has moved past it. Check failed executions in n8n.",
+        "height": 800,
+        "width": 520
+      },
+      "id": "d8182f34-e384-5262-874b-de33b89378cd",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Your mailbox stays as it is\nEmails are not marked as read. The trigger remembers the last email it saw, so each one is saved once.",
+        "height": 180,
+        "width": 280,
+        "color": 7
+      },
+      "id": "ddd6ef6f-a0c6-5e5c-af37-60d6bab5727e",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        20,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "mailbox": "INBOX",
+        "postProcessAction": "nothing",
+        "downloadAttachments": true,
+        "options": {
+          "trackLastMessageId": true
+        }
+      },
+      "id": "1b5a90aa-1023-5a5a-83ac-ebbc89a2cb1a",
+      "name": "New email",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.1,
+      "position": [
+        100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = [];\n$input.all().forEach((email, index) => {\n  for (const file of Object.values(email.binary ?? {})) {\n    items.push({\n      json: {\n        from: email.json.from,\n        subject: email.json.subject,\n        fileName: file.fileName,\n      },\n      binary: { data: file },\n      pairedItem: { item: index },\n    });\n  }\n});\nreturn items;"
+      },
+      "id": "b81967d1-cf5d-5e84-8adc-5f8d0cbd1951",
+      "name": "One item per attachment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        340,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "upload",
+        "bucketId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "folderPath": "=email-attachments/{{ $now.toFormat('yyyy-MM') }}/",
+        "binaryPropertyName": "data",
+        "fileName": "={{ $json.fileName }}",
+        "uploadOptions": {
+          "conflict": "rename"
+        }
+      },
+      "id": "41fb7f28-2e0b-5e2f-8627-871549851a95",
+      "name": "Upload to bucket",
+      "type": "n8n-nodes-nubbo.nubbo",
+      "typeVersion": 1,
+      "position": [
+        580,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "New email": {
+      "main": [
+        [
+          {
+            "node": "One item per attachment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per attachment": {
+      "main": [
+        [
+          {
+            "node": "Upload to bucket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
