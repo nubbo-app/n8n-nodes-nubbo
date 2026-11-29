@@ -1,0 +1,311 @@
+{
+  "name": "Back up a folder to another bucket every night",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Back up a folder to another bucket every night\n\nEvery night this workflow copies the files that changed in the last day from a folder in one bucket to another bucket, even with a different provider: Amazon S3 to Cloudflare R2, Wasabi to Backblaze B2, and so on. Files travel straight between n8n and your storage providers through presigned URLs.\n\n### How it works\n1. **Every night at 2:00** starts the run and **Settings** holds what you choose.\n2. **Find files changed in the last day** searches the source folder and its subfolders.\n3. **Keep files only** drops folders.\n4. In batches of 10, each file is downloaded from the source bucket and uploaded to the backup bucket under the backup folder, keeping its folder path. A newer copy replaces the older one.\n\n### What you need\n- Nubbo on the **Pro** or **Teams** plan\n- A self-hosted n8n with the community node `n8n-nodes-nubbo` (tested with 0.2.3 on n8n 2.48). Install it from Settings › Community nodes: https://docs.n8n.io/integrations/community-nodes/installation/\n- A Nubbo API key from **Settings › API** (Pro) or **Team › API** (Teams), saved in n8n as a **Nubbo API** credential\n- The key must reach both buckets: read on the source, read and write on the backup bucket\n- Each copied file uses about three API requests of your monthly quota\n\n### Set up\n1. Pick the Nubbo API credential in the three Nubbo nodes.\n2. In **Settings**, paste the source bucket ID (a Nubbo node with Bucket › Get Many lists them), the source folder, the backup folder and how many days back to look.\n3. In **Upload to backup bucket**, pick the backup bucket.\n4. For a first full copy, set `lookbackDays` to a large number, such as 3650, run the workflow once by hand, then set it back to 1.\n\n### Good to know\n- Files deleted from the source stay in the backup.\n- Encrypted (zero-knowledge) files are never returned by search, so they are not copied.\n- If a file fails, the run stops there. Run it again: files already copied are replaced, not duplicated.",
+        "height": 960,
+        "width": 520
+      },
+      "id": "dbd34c6b-1b4e-5d94-949a-52f33af13cb2",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Change the schedule\nSet another hour or interval here. If the workflow runs less often than once a day, raise `lookbackDays` in **Settings** to match, for example 7 for a weekly run.",
+        "height": 200,
+        "width": 300,
+        "color": 7
+      },
+      "id": "3e856b40-922a-535d-bfcf-2d931063f25f",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        20,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 2
+            }
+          ]
+        }
+      },
+      "id": "e3cc8ce9-3df8-521d-ab3d-65c8e8bf9184",
+      "name": "Every night at 2:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "16ffcf0b-9c0f-597e-8326-6c73ea68f5e1",
+              "name": "sourceBucketId",
+              "value": "PASTE_SOURCE_BUCKET_ID",
+              "type": "string"
+            },
+            {
+              "id": "68b5a115-825f-5c03-b1c7-7a9ee9d5b8bc",
+              "name": "sourceFolder",
+              "value": "photos/",
+              "type": "string"
+            },
+            {
+              "id": "0d3252fb-8f9e-5e62-b464-7f29a640caec",
+              "name": "backupFolder",
+              "value": "nubbo-backup/",
+              "type": "string"
+            },
+            {
+              "id": "2a91e87e-ae88-5ef5-b13a-54480f93f0fe",
+              "name": "lookbackDays",
+              "value": 1,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f5c6bc69-15a4-5134-9acd-ce37e069013c",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "search",
+        "returnAll": true,
+        "searchFilters": {
+          "bucketId": "={{ $json.sourceBucketId }}",
+          "prefix": "={{ $json.sourceFolder }}",
+          "modifiedFrom": "={{ $now.minus({ days: $json.lookbackDays }).toISO() }}"
+        }
+      },
+      "id": "04528b4c-5b45-5a96-9dbc-3cc0ed398acd",
+      "name": "Find files changed in the last day",
+      "type": "n8n-nodes-nubbo.nubbo",
+      "typeVersion": 1,
+      "position": [
+        540,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "5d82e2e1-37d5-5933-baa0-adade1632c2c",
+              "leftValue": "={{ $json.kind }}",
+              "rightValue": "file",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8cd980b9-3c41-58ac-8f12-e12363478bfe",
+      "name": "Keep files only",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [
+        760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 10,
+        "options": {}
+      },
+      "id": "7a7d6c73-8b92-5289-90dc-e3f3389452ab",
+      "name": "Copy in batches of 10",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        980,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "download",
+        "fileId": "={{ $json.id }}",
+        "binaryPropertyName": "data",
+        "downloadOptions": {
+          "fileName": "={{ $json.name }}"
+        }
+      },
+      "id": "647222c7-3cd8-5e93-99d0-cfb65d9b6195",
+      "name": "Download from source bucket",
+      "type": "n8n-nodes-nubbo.nubbo",
+      "typeVersion": 1,
+      "position": [
+        1220,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "upload",
+        "bucketId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "folderPath": "={{ $('Settings').first().json.backupFolder + $('Copy in batches of 10').item.json.path.split('/').slice(0, -1).join('/') }}",
+        "binaryPropertyName": "data",
+        "fileName": "={{ $('Copy in batches of 10').item.json.name }}",
+        "uploadOptions": {
+          "conflict": "replace"
+        }
+      },
+      "id": "19843401-85c9-5b7d-890f-941cd79deabb",
+      "name": "Upload to backup bucket",
+      "type": "n8n-nodes-nubbo.nubbo",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        80
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "9089bbed-7954-5e53-aef8-8f68b79f877c",
+      "name": "Backup finished",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1220,
+        -120
+      ]
+    }
+  ],
+  "connections": {
+    "Every night at 2:00": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Find files changed in the last day",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find files changed in the last day": {
+      "main": [
+        [
+          {
+            "node": "Keep files only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep files only": {
+      "main": [
+        [
+          {
+            "node": "Copy in batches of 10",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy in batches of 10": {
+      "main": [
+        [
+          {
+            "node": "Backup finished",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download from source bucket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download from source bucket": {
+      "main": [
+        [
+          {
+            "node": "Upload to backup bucket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload to backup bucket": {
+      "main": [
+        [
+          {
+            "node": "Copy in batches of 10",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

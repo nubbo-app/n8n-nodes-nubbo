@@ -1,0 +1,105 @@
+{
+  "name": "Get notified when a file reaches a Nubbo file request",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Get notified when a file reaches a Nubbo file request\n\nWhen someone sends you a file through a Nubbo file request, a message lands in Slack with the name of the request, the file name and a link that opens the file in Nubbo.\n\n### How it works\n1. **New file in a file request** checks Nubbo every minute for files received through your file requests.\n2. **Post to Slack** sends one message per file.\n\n### What you need\n- Nubbo on the **Pro** or **Teams** plan\n- A self-hosted n8n with the community node `n8n-nodes-nubbo` (tested with 0.2.3 on n8n 2.48). Install it from Settings › Community nodes: https://docs.n8n.io/integrations/community-nodes/installation/\n- A Nubbo API key from **Settings › API** (Pro) or **Team › API** (Teams), saved in n8n as a **Nubbo API** credential\n- A Slack workspace where you can add the n8n app\n\n### Set up\n1. In **New file in a file request**, pick the Nubbo API credential. Leave **File Request** empty to watch every file request the key reaches, or pick one.\n2. In **Post to Slack**, connect Slack and pick the channel.\n3. Activate the workflow. Files received from then on are announced; earlier ones are not.\n\n### Good to know\n- Nubbo keeps who sent each file; the message says only whether it came through the upload link or an integration. Open the file in Nubbo to see the sender.\n- If you use several spaces, switch to the space of the file request before opening the link.\n- Encrypted (zero-knowledge) file requests are not announced.\n- Each announced file counts once against the trigger events of your plan.",
+        "height": 780,
+        "width": 520
+      },
+      "id": "5415d1e0-3b35-5ab1-8015-1ad1df76b975",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -340
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Prefer another app?\nReplace **Post to Slack** with a Telegram, Discord, Microsoft Teams or Send Email node and copy its message text. The expressions work the same everywhere; only the link format changes (Slack uses `<url|text>`).",
+        "height": 220,
+        "width": 320,
+        "color": 7
+      },
+      "id": "0f191e47-15f7-516a-ac25-110779956962",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        300,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "event": "newInboxUpload",
+        "inboxId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "options": {}
+      },
+      "id": "41797da1-eef0-59ab-8d0c-a162c7bd5ce0",
+      "name": "New file in a file request",
+      "type": "n8n-nodes-nubbo.nubboTrigger",
+      "typeVersion": 1,
+      "position": [
+        100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "text": "=:inbox_tray: New file in the file request *{{ $json.detail.name }}*\n{{ $json.file ? '*' + $json.file.name + '*' : 'A file' }} {{ $json.actor.kind === 'integration' ? 'arrived through an integration' : 'was sent through the upload link' }}.\n{{ $json.file ? '<https://app.nubbo.app/files?bucket=' + $json.bucketId + '&entry=' + $json.file.id + '|Open it in Nubbo>' : '<https://app.nubbo.app/file-requests|Open your file requests in Nubbo>' }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "bb9e0686-919c-5291-a587-a4f14c1eb80c",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        380,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "New file in a file request": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
