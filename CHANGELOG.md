@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.4
+
+- Errors for the plan or the team state (`API_PLAN_REQUIRED`, `WORKSPACE_DRAFT_INACTIVE`, `WORKSPACE_READ_ONLY`) show in their description the Nubbo page where the plan is upgraded or paid.
+- The credential test explains where to upgrade or pay when the key cannot use the API.
+
 ## 0.2.3
 
 - Moved to its own repository, https://github.com/nubbo-app/n8n-nodes-nubbo; no code changes.
