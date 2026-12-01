@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-nubbo",
-	"version": "0.2.3",
+	"version": "0.2.4",
 	"description": "One workspace for all your S3 storage. Automate it from n8n.",
 	"license": "MIT",
 	"homepage": "https://github.com/nubbo-app/n8n-nodes-nubbo#readme",

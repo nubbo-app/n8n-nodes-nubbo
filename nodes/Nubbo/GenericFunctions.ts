@@ -125,9 +125,23 @@ export async function nubboRawRequest(
 	}
 }
 
+const upgradeUrlOf = (body: NubboErrorBody): string => {
+	const details = body.details;
+	if (!details || typeof details !== 'object' || Array.isArray(details)) return '';
+	const url = (details as IDataObject).upgradeUrl;
+	return typeof url === 'string' ? url : '';
+};
+
 export function toNodeApiError(this: NubboContext, error: unknown, itemIndex?: number): Error {
 	if (error instanceof NubboRequestError) {
-		const details = [error.body.code, error.body.requestId && `request ${error.body.requestId}`]
+		const upgradeUrl = upgradeUrlOf(error.body);
+		const details = [
+			upgradeUrl &&
+				!error.body.message.includes(upgradeUrl) &&
+				`Upgrade or manage the plan in Nubbo: ${upgradeUrl}`,
+			error.body.code,
+			error.body.requestId && `request ${error.body.requestId}`,
+		]
 			.filter(Boolean)
 			.join(' · ');
 		return new NodeApiError(this.getNode(), error.body, {
