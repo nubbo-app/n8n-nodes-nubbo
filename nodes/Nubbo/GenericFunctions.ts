@@ -136,7 +136,9 @@ export function toNodeApiError(this: NubboContext, error: unknown, itemIndex?: n
 	if (error instanceof NubboRequestError) {
 		const upgradeUrl = upgradeUrlOf(error.body);
 		const details = [
-			upgradeUrl && `Upgrade or manage the plan in Nubbo: ${upgradeUrl}`,
+			upgradeUrl &&
+				!error.body.message.includes(upgradeUrl) &&
+				`Upgrade or manage the plan in Nubbo: ${upgradeUrl}`,
 			error.body.code,
 			error.body.requestId && `request ${error.body.requestId}`,
 		]
