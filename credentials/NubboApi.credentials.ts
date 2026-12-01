@@ -63,7 +63,7 @@ export class NubboApi implements ICredentialType {
 				properties: {
 					value: 403,
 					message:
-						'This key cannot use the API now: the API comes with Pro and Teams, and the space must be active',
+						'This key cannot use the API now: the API comes with Pro and Teams, and a team must be paid and active. Upgrade in Nubbo at https://app.nubbo.app/settings?tab=billing, or pay the team in Team › Billing',
 				},
 			},
 			{
