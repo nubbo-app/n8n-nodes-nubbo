@@ -12,7 +12,6 @@ import { NodeConnectionTypes } from 'n8n-workflow';
 import { ACTIVITY_TYPE_OPTIONS } from './ActivityTypes';
 import {
 	NubboRequestError,
-	nubboApiRequest,
 	nubboRawRequest,
 	searchListOf,
 	toNodeApiError,
@@ -41,9 +40,6 @@ interface TriggerState {
 
 const codeOf = (error: unknown): string | undefined =>
 	error instanceof NubboRequestError ? error.body.code : undefined;
-
-const apiKeyIdOf = (item: IDataObject): unknown =>
-	((item.actor as IDataObject | undefined)?.apiKey as IDataObject | undefined)?.id;
 
 const searchLocator = (
 	name: string,
@@ -158,7 +154,7 @@ export class NubboTrigger implements INodeType {
 						type: 'boolean',
 						default: true,
 						description:
-							'Whether to skip events caused by the API key of this credential, so a workflow that writes into what it watches does not trigger itself',
+							'Whether to skip events caused by the API key of this credential, so a workflow that writes into what it watches does not trigger itself. Skipped events do not count toward the monthly trigger events.',
 					},
 				],
 			},
@@ -219,6 +215,7 @@ export class NubboTrigger implements INodeType {
 			.filter(Boolean)
 			.join(':');
 		const filter = JSON.stringify([event, qs]);
+		if (ignoreOwnChanges) qs.excludeOwnKey = 'true';
 		const state = this.getWorkflowStaticData('node') as TriggerState;
 
 		const fetchPage = async (since?: string): Promise<TriggerPage | string> => {
@@ -236,23 +233,14 @@ export class NubboTrigger implements INodeType {
 			}
 		};
 
-		const itemsOf = async (
-			data: IDataObject[],
-			limit?: number,
-		): Promise<INodeExecutionData[][] | null> => {
-			let kept = data;
-			if (ignoreOwnChanges && data.some((item) => apiKeyIdOf(item))) {
-				const me = await nubboApiRequest.call(this, 'GET', '/v1/me');
-				const ownKeyId = (me.key as IDataObject | undefined)?.id;
-				kept = data.filter((item) => apiKeyIdOf(item) !== ownKeyId);
-			}
-			if (limit !== undefined) kept = kept.slice(0, limit);
+		const itemsOf = (data: IDataObject[], limit?: number): INodeExecutionData[][] | null => {
+			const kept = limit !== undefined ? data.slice(0, limit) : data;
 			return kept.length > 0 ? [this.helpers.returnJsonArray(kept)] : null;
 		};
 
 		if (manual) {
 			const page = (await fetchPage()) as TriggerPage;
-			return await itemsOf(page.data, 1);
+			return itemsOf(page.data, 1);
 		}
 
 		if (!state.cursor || state.filter !== filter) {
@@ -270,6 +258,6 @@ export class NubboTrigger implements INodeType {
 		}
 		if (typeof page === 'string') return null;
 		if (page.nextCursor) state.cursor = page.nextCursor;
-		return await itemsOf(page.data);
+		return itemsOf(page.data);
 	}
 }
