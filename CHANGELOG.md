@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.5
+
+- **Ignore Changes Made by This Key** is applied by Nubbo (`excludeOwnKey`) instead of in the node. Skipped events do not count toward the monthly trigger events. The node no longer calls `/v1/me` while polling.
+- The event types of **New Activity** match the events Nubbo can send: the share approval events (requested, approved, rejected, expired, cancelled) are added. The saved search events and «Rule Paused Creator Removed», which never fire, are removed.
+
 ## 0.2.4
 
 - Errors for the plan or the team state (`API_PLAN_REQUIRED`, `WORKSPACE_DRAFT_INACTIVE`, `WORKSPACE_READ_ONLY`) show the Nubbo page where the plan is upgraded or paid in their description, unless their message already names it.
