@@ -2,8 +2,8 @@
 
 ## 0.2.5
 
-- **Ignore Changes Made by This Key** is applied by Nubbo (`excludeOwnKey`) instead of in the node, so the skipped events no longer count against the trigger events of the plan and the node no longer calls `/v1/me` while polling. Workflows keep their position when they update.
-- The event types of **New Activity** match the events Nubbo can send: the share approval events (requested, approved, rejected, expired, cancelled) are added, and the saved search events and «Rule Paused Creator Removed», which never fire, are removed.
+- **Ignore Changes Made by This Key** is applied by Nubbo (`excludeOwnKey`) instead of in the node. Skipped events do not count toward the monthly trigger events. The node no longer calls `/v1/me` while polling.
+- The event types of **New Activity** match the events Nubbo can send: the share approval events (requested, approved, rejected, expired, cancelled) are added. The saved search events and «Rule Paused Creator Removed», which never fire, are removed.
 
 ## 0.2.4
 
