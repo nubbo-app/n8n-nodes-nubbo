@@ -149,7 +149,7 @@ export class NubboTrigger implements INodeType {
 				default: {},
 				options: [
 					{
-						displayName: 'Ignore Changes Made by This Key',
+						displayName: "Ignore Changes Made with This Credential's API Key",
 						name: 'ignoreOwnChanges',
 						type: 'boolean',
 						default: true,
