@@ -252,7 +252,7 @@ export const fileFields: INodeProperties[] = [
 		options: [
 			conflictOption(
 				['fail', 'rename', 'skip'],
-				'What to do when an item with the same name is at the destination. A folder moved to another bucket merges into the folder already there and only its clashing files get a number.',
+				'What to do when an item with the same name is at the destination. With Keep Both, a folder moved to another bucket merges into the folder already there and only its clashing files get a number.',
 			),
 		],
 	},
