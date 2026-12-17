@@ -20,7 +20,7 @@ const conflictOption = (values: string[], description: string): INodeProperties 
 	type: 'options',
 	options: [
 		{ name: 'Fail', value: 'fail', description: 'Stop with API_NAME_TAKEN' },
-		{ name: 'Keep Both', value: 'rename', description: 'Use «name (1)»' },
+		{ name: 'Keep Both', value: 'rename', description: 'Use «name (2)» or the next free number' },
 		{ name: 'Replace', value: 'replace', description: 'Overwrite the existing file' },
 		{ name: 'Skip', value: 'skip', description: 'Leave it as it is' },
 	].filter((option) => values.includes(option.value)),
@@ -252,7 +252,7 @@ export const fileFields: INodeProperties[] = [
 		options: [
 			conflictOption(
 				['fail', 'rename', 'skip'],
-				'What to do when an item with the same name is at the destination',
+				'What to do when an item with the same name is at the destination. A folder moved to another bucket merges into the folder already there and only its clashing files get a number.',
 			),
 		],
 	},
