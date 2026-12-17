@@ -33,7 +33,7 @@ Setup notes:
 - Needs Nubbo on the Pro or Teams plan, and a key with read and write access to the bucket.
 - Needs IMAP access to the mailbox with a password. Gmail and iCloud ask for an app password.
 - In **New email**, create the IMAP credential and change the mailbox if you want to watch a label or folder. In **Upload to bucket**, pick the bucket and the folder.
-- Emails are not marked as read. The trigger remembers the last email it saw, so each one is saved once; a file whose name is taken is kept as «name (1)».
+- Emails are not marked as read. The trigger remembers the last email it saw, so each one is saved once; a file whose name is taken is kept as «name (2)» or the next free number.
 - Images in email signatures can arrive as attachments too. Add a Filter node before the upload to skip them.
 
 ## Get notified when a file reaches a Nubbo file request
