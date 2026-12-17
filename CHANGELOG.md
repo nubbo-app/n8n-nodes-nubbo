@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.6
+
+- The saved search events and «Rule Paused Creator Removed» are back in the event types of **New Activity** and **Activity › Get Many**, marked «(Deprecated)», so workflows saved with them stay valid. Nubbo accepts them and they match nothing.
+- **Ignore Changes Made by This Key** is now **Ignore Changes Made with This Credential's API Key**. Saved workflows keep their value.
+
 ## 0.2.5
 
 - **Ignore Changes Made by This Key** is applied by Nubbo (`excludeOwnKey`) instead of in the node. Skipped events do not count toward the monthly trigger events. The node no longer calls `/v1/me` while polling.
