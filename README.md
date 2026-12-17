@@ -64,7 +64,7 @@ Notes:
 
 The trigger polls Nubbo once a minute or less often, as you set it in the node. It keeps its position in the workflow, so each event is delivered once and in order, also after n8n restarts or the workflow is paused. Activating a workflow does not deliver past events. Changing a filter starts again from that moment.
 
-**Ignore Changes Made by This Key** is on by default: Nubbo leaves out the events caused by the key of the credential, so a workflow that uploads into the folder it watches does not start itself again. Those events do not count toward the monthly trigger events.
+**Ignore Changes Made with This Credential's API Key** is on by default: Nubbo leaves out the events caused by the key of the credential, so a workflow that uploads into the folder it watches does not start itself again. Those events do not count toward the monthly trigger events.
 
 **Fetch Test Event** in the editor shows the latest matching event and does not move the position of the active workflow.
 
