@@ -53,7 +53,7 @@ export const operationOperations: INodeProperties[] = [
 			{
 				name: 'Get',
 				value: 'get',
-				description: 'Get the state of a move that runs in the background',
+				description: 'Get the state of a move or rename that runs in the background',
 				action: 'Get a background operation',
 			},
 		],

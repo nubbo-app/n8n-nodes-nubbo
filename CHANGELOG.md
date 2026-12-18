@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.7
+
+- **Move**, **Rename** and **Operation › Get** say that a move or a folder rename that continues in the background, for example one that stopped partway, returns `operationId` and `status` instead of the result. The README shows an example and how to follow it with **Operation › Get**. The output itself is unchanged.
+
 ## 0.2.6
 
 - The saved search events and «Rule Paused Creator Removed» are back in the event types of **New Activity** and **Activity › Get Many**, marked «(Deprecated)», so workflows saved with them stay valid. Nubbo accepts them and they match nothing.

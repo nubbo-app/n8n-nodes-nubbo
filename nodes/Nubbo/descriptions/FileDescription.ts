@@ -69,7 +69,8 @@ export const fileOperations: INodeProperties[] = [
 			{
 				name: 'Move',
 				value: 'move',
-				description: 'Move files and folders into a folder, of the same bucket or another one',
+				description:
+					'Move files and folders into a folder, of the same bucket or another one. A move that continues in the background returns an operation ID.',
 				action: 'Move files',
 			},
 			{
@@ -81,7 +82,8 @@ export const fileOperations: INodeProperties[] = [
 			{
 				name: 'Rename',
 				value: 'rename',
-				description: 'Rename a file or folder',
+				description:
+					'Rename a file or folder. A folder rename or a rename of a very large file that continues in the background returns an operation ID.',
 				action: 'Rename a file',
 			},
 			{
