@@ -83,7 +83,7 @@ export const fileOperations: INodeProperties[] = [
 				name: 'Rename',
 				value: 'rename',
 				description:
-					'Rename a file or folder. A folder rename that continues in the background returns an operation ID.',
+					'Rename a file or folder. A folder rename or a rename of a very large file that continues in the background returns an operation ID.',
 				action: 'Rename a file',
 			},
 			{
