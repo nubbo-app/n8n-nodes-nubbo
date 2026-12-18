@@ -39,7 +39,7 @@ A key belongs to one space, reaches the whole space or chosen buckets and projec
 | Folder | Create |
 | Gallery | Create, delete, get, get many, update |
 | Label | Create, delete, get groups, get many, merge, update |
-| Operation | Get (a move that runs in the background) |
+| Operation | Get (a move or rename that runs in the background) |
 | Project | Add items, get, get many, remove items |
 | Share link | Create, delete, get, get many, update |
 | Trash | Get many, restore |
@@ -48,7 +48,7 @@ Notes:
 
 - **Upload** sends the binary data of the input item to the storage provider. Files above 5 GB are uploaded in parts; turn on **Multipart** to upload in parts from 5 MiB. Missing parent folders are created.
 - **Download** returns the file as binary data, read straight from the storage provider.
-- **Move** finishes small moves in the call. Folder moves, large selections and moves to another bucket run in the background and return an `operationId`: follow it with **Operation › Get**.
+- **Move** finishes small moves of files in the call. Folder moves, large selections and moves to another bucket run in the background. **Rename** of a folder that Nubbo runs in the background, or that stopped partway and does not finish within 15 seconds, also continues there. Both then return the operation instead of the result, for example `{ "operationId": "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a70", "status": "queued" }` (`status` is `queued`, `running`, `done` or `failed`). The operation finishes on its own; to wait for it, pass `operationId` to **Operation › Get**, for example after a **Wait** node, until `status` is `done` or `failed`.
 - **Update** operations change only the fields you add. Use **Clear Fields** to remove a password, an expiry or a limit.
 - Labels and project items belong to the whole space: creating, changing or merging them needs a read and write key for the whole space.
 - Encrypted items appear without name or size, and every action on them is refused. Open them in Nubbo.
