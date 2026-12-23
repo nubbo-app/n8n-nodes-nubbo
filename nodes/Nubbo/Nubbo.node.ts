@@ -46,6 +46,14 @@ import {
 } from './descriptions/ShareDescription';
 import { statsFields, statsOperations } from './descriptions/StatsDescription';
 import {
+	teamAccessFields,
+	teamAccessOperations,
+	teamInviteFields,
+	teamInviteOperations,
+	teamMemberFields,
+	teamMemberOperations,
+} from './descriptions/TeamDescription';
+import {
 	encodePath,
 	idempotencyKeyOf,
 	nubboApiRequest,
@@ -607,6 +615,99 @@ const handlers: Record<string, Record<string, Handler>> = {
 			return await stats.call(this, i, 'storage', ['bucketId', 'projectId']);
 		},
 	},
+	teamAccess: {
+		async getAll(i) {
+			const filters = this.getNodeParameter('filters', i, {}) as IDataObject;
+			const qs = qsOf({ ...filters, ...teamElementOf.call(this, i) });
+			return await pageOf.call(this, '/v1/team/access', qs, i, false);
+		},
+		async remove(i) {
+			const qs = {
+				memberId: locatorOf.call(this, 'memberId', i),
+				...teamElementOf.call(this, i),
+			};
+			await nubboApiRequest.call(this, 'DELETE', '/v1/team/access', { qs });
+			return { ...qs, deleted: true };
+		},
+		async set(i) {
+			return await nubboApiRequest.call(this, 'PUT', '/v1/team/access', {
+				body: {
+					memberId: locatorOf.call(this, 'memberId', i),
+					...teamElementOf.call(this, i),
+					level: this.getNodeParameter('level', i) as string,
+				},
+				repeatable: true,
+			});
+		},
+	},
+	teamInvite: {
+		async checkEmails(i) {
+			return await nubboApiRequest.call(this, 'POST', '/v1/team/invites/check', {
+				body: { emails: emailsOf.call(this, i) },
+				repeatable: true,
+			});
+		},
+		async create(i) {
+			const body: IDataObject = {
+				emails: emailsOf.call(this, i),
+				role: this.getNodeParameter('role', i) as string,
+			};
+			const buckets = this.getNodeParameter('buckets.bucket', i, []) as IDataObject[];
+			const folders = this.getNodeParameter('folders.folder', i, []) as IDataObject[];
+			const projects = this.getNodeParameter('projects.project', i, []) as IDataObject[];
+			if (buckets.length > 0) body.buckets = buckets;
+			if (folders.length > 0) {
+				body.folders = folders.map((folder) => ({
+					...folder,
+					folder: folderOf((folder.folder as string) ?? ''),
+				}));
+			}
+			if (projects.length > 0) body.projects = projects;
+			return await write.call(this, 'POST', '/v1/team/invites', i, body);
+		},
+		async getAll(i) {
+			const filters = this.getNodeParameter('filters', i, {}) as IDataObject;
+			return await pageOf.call(this, '/v1/team/invites', qsOf(filters), i);
+		},
+		async resend(i) {
+			return await write.call(
+				this,
+				'POST',
+				`/v1/team/invites/${idPathOf.call(this, 'inviteId', i)}/resend`,
+				i,
+				undefined,
+				{ stopsOnNubboError: true },
+			);
+		},
+		async revoke(i) {
+			const inviteId = this.getNodeParameter('inviteId', i) as string;
+			return await remove.call(this, `/v1/team/invites/${encodePath(inviteId)}`, inviteId);
+		},
+	},
+	teamMember: {
+		async getAccess(i) {
+			const memberId = encodePath(locatorOf.call(this, 'memberId', i));
+			return await nubboApiRequest.call(this, 'GET', `/v1/team/members/${memberId}/access`);
+		},
+		async getAll(i) {
+			const filters = this.getNodeParameter('filters', i, {}) as IDataObject;
+			return await pageOf.call(this, '/v1/team/members', qsOf(filters), i);
+		},
+		async getRemovalImpact(i) {
+			const memberId = encodePath(locatorOf.call(this, 'memberId', i));
+			return await nubboApiRequest.call(this, 'GET', `/v1/team/members/${memberId}/removal-impact`);
+		},
+		async remove(i) {
+			const memberId = locatorOf.call(this, 'memberId', i);
+			return await remove.call(this, `/v1/team/members/${encodePath(memberId)}`, memberId);
+		},
+		async updateRole(i) {
+			const memberId = encodePath(locatorOf.call(this, 'memberId', i));
+			return await write.call(this, 'PATCH', `/v1/team/members/${memberId}`, i, {
+				role: this.getNodeParameter('role', i) as string,
+			});
+		},
+	},
 };
 
 function idPathOf(this: IExecuteFunctions, name: string, i: number): string {
@@ -655,6 +756,29 @@ async function stats(
 	return await nubboApiRequest.call(this, 'GET', `/v1/stats/${path}`, {
 		qs: statsQsOf.call(this, i, filters),
 	});
+}
+
+function teamElementOf(this: IExecuteFunctions, i: number): IDataObject {
+	const element = this.getNodeParameter('element', i) as string;
+	if (element === 'project') return { projectId: locatorOf.call(this, 'projectId', i) };
+	const bucketId = locatorOf.call(this, 'bucketId', i);
+	if (element === 'bucket') return { bucketId };
+	const folder = folderOf(this.getNodeParameter('folder', i, '') as string);
+	if (!folder) {
+		throw new NodeOperationError(this.getNode(), 'Folder Path is empty', {
+			description: 'Set the folder, or choose Bucket to act on the whole bucket',
+			itemIndex: i,
+		});
+	}
+	return { bucketId, folder };
+}
+
+function emailsOf(this: IExecuteFunctions, i: number): string[] {
+	const emails = listOf(this.getNodeParameter('emails', i));
+	if (emails.length === 0) {
+		throw new NodeOperationError(this.getNode(), 'Send at least one email', { itemIndex: i });
+	}
+	return emails;
 }
 
 function projectItemsOf(this: IExecuteFunctions, i: number): IDataObject {
@@ -723,6 +847,9 @@ export class Nubbo implements INodeType {
 					{ name: 'Project', value: 'project' },
 					{ name: 'Share Link', value: 'link' },
 					{ name: 'Statistic', value: 'stats' },
+					{ name: 'Team Access', value: 'teamAccess' },
+					{ name: 'Team Invitation', value: 'teamInvite' },
+					{ name: 'Team Member', value: 'teamMember' },
 					{ name: 'Trash', value: 'trash' },
 				],
 				default: 'file',
@@ -754,6 +881,12 @@ export class Nubbo implements INodeType {
 			...linkFields,
 			...statsOperations,
 			...statsFields,
+			...teamAccessOperations,
+			...teamAccessFields,
+			...teamInviteOperations,
+			...teamInviteFields,
+			...teamMemberOperations,
+			...teamMemberFields,
 			...trashOperations,
 			...trashFields,
 		],
