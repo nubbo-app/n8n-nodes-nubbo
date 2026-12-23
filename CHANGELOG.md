@@ -11,7 +11,7 @@
 - New resources: **Nubbo AI**, **Statistic**, **Team Access**, **Team Invitation** and **Team Member**.
 - **File › Get Many** and **File › Search** filter by favorites and by hidden items, **Activity › Get Many** by file request and folder, and automation rules take a name pattern.
 - **Upload** waits up to 7 minutes when somebody is saving the same file in the Nubbo editor, instead of failing and discarding the uploaded parts.
-- **Upload** with **Replace** sends the file that was there to the trash.
+- **Upload** with **Replace** sends the file that was there to the trash. **Move**, **Copy** and **Rename** can replace too.
 - **File IDs** no longer stops at 1,000 IDs.
 
 ## 0.2.7

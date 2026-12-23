@@ -23,7 +23,7 @@ const conflictOption = (values: string[], description: string): INodeProperties 
 		{
 			name: 'Replace',
 			value: 'replace',
-			description: 'Put the new file in its place and send the existing one to the trash',
+			description: 'Put the new one in its place and send the existing one to the trash',
 		},
 		{ name: 'Skip', value: 'skip', description: 'Leave it as it is' },
 	].filter((option) => values.includes(option.value)),
@@ -273,7 +273,7 @@ export const fileFields: INodeProperties[] = [
 		placeholder: 'Add Option',
 		default: {},
 		displayOptions: { show: showFor('file', ['rename']) },
-		options: [conflictOption(['fail', 'rename'], 'What to do when the new name is taken')],
+		options: [conflictOption(['fail', 'rename', 'replace'], 'What to do when the new name is taken')],
 	},
 
 	fileIdsField('file', [
@@ -334,8 +334,8 @@ export const fileFields: INodeProperties[] = [
 		displayOptions: { show: showFor('file', ['copy']) },
 		options: [
 			conflictOption(
-				['fail', 'rename', 'skip'],
-				'What to do when an item with the same name is at the destination. Keep Both makes a duplicate when the items are copied into their own folder.',
+				['fail', 'rename', 'replace', 'skip'],
+				'What to do when an item with the same name is at the destination. Keep Both makes a duplicate when the items are copied into their own folder. With Replace, a folder merges into the one already there and only its clashing files are replaced.',
 			),
 		],
 	},
@@ -348,8 +348,8 @@ export const fileFields: INodeProperties[] = [
 		displayOptions: { show: showFor('file', ['move']) },
 		options: [
 			conflictOption(
-				['fail', 'rename', 'skip'],
-				'What to do when an item with the same name is at the destination. With Keep Both, a folder moved to another bucket merges into the folder already there and only its clashing files get a number.',
+				['fail', 'rename', 'replace', 'skip'],
+				'What to do when an item with the same name is at the destination. With Keep Both, a folder moved to another bucket merges into the folder already there and only its clashing files get a number. With Replace, a folder merges into the one already there and only its clashing files are replaced.',
 			),
 		],
 	},
