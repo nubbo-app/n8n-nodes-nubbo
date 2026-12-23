@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.8
+## 0.3.0
 
 - **Move**, **Rename** and **Operation › Get** say that a move or a folder rename that continues in the background returns `operationId` and `status` instead of the result. The README shows an example and how to follow it with **Operation › Get**. The output itself is unchanged.
 - The README explains `sourcesLeft`, which **Move** and **Rename** already return when some originals are still in the old place.
