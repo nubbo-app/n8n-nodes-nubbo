@@ -124,9 +124,11 @@ async function write(
 	path: string,
 	i: number,
 	body?: IDataObject,
+	numbersNames = false,
 ): Promise<IDataObject> {
 	return await nubboApiRequest.call(this, method, path, {
 		body,
+		numbersNames,
 		idempotencyKey: idempotencyKeyOf.call(this, i),
 	});
 }
@@ -260,10 +262,17 @@ const handlers: Record<string, Record<string, Handler>> = {
 		async rename(i) {
 			const fileId = this.getNodeParameter('fileId', i) as string;
 			const options = this.getNodeParameter('renameOptions', i, {}) as IDataObject;
-			return await write.call(this, 'PATCH', `/v1/files/${encodePath(fileId)}`, i, {
-				name: (this.getNodeParameter('name', i) as string).trim(),
-				...bodyOf(options),
-			});
+			return await write.call(
+				this,
+				'PATCH',
+				`/v1/files/${encodePath(fileId)}`,
+				i,
+				{
+					name: (this.getNodeParameter('name', i) as string).trim(),
+					...bodyOf(options),
+				},
+				options.conflict === 'rename',
+			);
 		},
 		async search(i) {
 			const filters = this.getNodeParameter('searchFilters', i, {}) as IDataObject;
@@ -292,10 +301,17 @@ const handlers: Record<string, Record<string, Handler>> = {
 		async create(i) {
 			const bucketId = locatorOf.call(this, 'bucketId', i);
 			const options = this.getNodeParameter('folderOptions', i, {}) as IDataObject;
-			return await write.call(this, 'POST', `/v1/buckets/${encodePath(bucketId)}/folders`, i, {
-				path: folderOf(this.getNodeParameter('path', i) as string),
-				...bodyOf(options),
-			});
+			return await write.call(
+				this,
+				'POST',
+				`/v1/buckets/${encodePath(bucketId)}/folders`,
+				i,
+				{
+					path: folderOf(this.getNodeParameter('path', i) as string),
+					...bodyOf(options),
+				},
+				options.conflict === 'rename',
+			);
 		},
 	},
 	trash: {

@@ -18,6 +18,7 @@ export interface NubboRequestOptions {
 	headers?: Record<string, string>;
 	idempotencyKey?: string;
 	repeatable?: boolean;
+	numbersNames?: boolean;
 }
 
 export interface NubboErrorBody extends JsonObject {
@@ -133,6 +134,7 @@ export async function nubboRawRequest(
 			if (!NO_RETRY_CODES.includes(body.code) && rateLimited++ < MAX_RETRIES) wait = retryAfter;
 		} else if (
 			canRepeat &&
+			!(options.numbersNames && response.statusCode >= 500 && body.code) &&
 			(TEMPORARY_STATUSES.includes(response.statusCode) ||
 				(temporary > 0 && body.code === 'API_IDEMPOTENCY_IN_PROGRESS'))
 		) {
