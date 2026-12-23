@@ -8,7 +8,7 @@ import type {
 	INodeType,
 	INodeTypeDescription,
 } from 'n8n-workflow';
-import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
+import { NodeApiError, NodeConnectionTypes, NodeOperationError, sleep } from 'n8n-workflow';
 
 import { aiFields, aiOperations } from './descriptions/AiDescription';
 import { automationFields, automationOperations } from './descriptions/AutomationDescription';
@@ -68,6 +68,8 @@ type Result = IDataObject | IDataObject[];
 type Handler = (this: IExecuteFunctions, i: number) => Promise<Result>;
 
 const AI_TIMEOUT_MS = 5 * 60 * 1000;
+
+const MIN_CHECK_EVERY_MS = 2 * 1000;
 
 const STATS_WINDOW_FILTERS = ['from', 'to', 'granularity'];
 
@@ -477,6 +479,32 @@ const handlers: Record<string, Record<string, Handler>> = {
 		async get(i) {
 			const operationId = this.getNodeParameter('operationId', i) as string;
 			return await nubboApiRequest.call(this, 'GET', `/v1/operations/${encodePath(operationId)}`);
+		},
+		async waitUntilDone(i) {
+			const operationId = this.getNodeParameter('operationId', i) as string;
+			const maxWaitMs = (Number(this.getNodeParameter('maxWaitMinutes', i)) || 0) * 60 * 1000;
+			const checkEveryMs = Math.max(
+				MIN_CHECK_EVERY_MS,
+				(Number(this.getNodeParameter('checkEverySeconds', i)) || 0) * 1000,
+			);
+			const cancelSignal = this.getExecutionCancelSignal();
+			const startedAt = Date.now();
+			for (;;) {
+				const operation = await nubboApiRequest.call(
+					this,
+					'GET',
+					`/v1/operations/${encodePath(operationId)}`,
+				);
+				if (operation.status === 'done' || operation.status === 'failed') {
+					return { ...operation, stillRunning: false };
+				}
+				const checkAt = Math.min(Date.now() + checkEveryMs, startedAt + maxWaitMs);
+				if (checkAt <= Date.now()) return { ...operation, stillRunning: true };
+				while (Date.now() < checkAt) {
+					if (cancelSignal?.aborted) return { ...operation, stillRunning: true };
+					await sleep(Math.min(1000, checkAt - Date.now()));
+				}
+			}
 		},
 	},
 	link: crud('links', 'linkId', function (i) {
