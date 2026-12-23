@@ -2,7 +2,9 @@
 
 ## 0.2.8
 
-- **Move**, **Rename** and **Operation › Get** say that a move or a folder rename that continues in the background, for example one that stopped partway, returns `operationId` and `status` instead of the result. The README shows an example and how to follow it with **Operation › Get**. The output itself is unchanged.
+- **Move**, **Rename** and **Operation › Get** say that a move or a folder rename that continues in the background returns `operationId` and `status` instead of the result. The README shows an example and how to follow it with **Operation › Get**. The output itself is unchanged.
+- The README explains `sourcesLeft`, which **Move** and **Rename** already return when some originals are still in the old place.
+- Temporary `502`, `503` and `504` answers are retried up to five times, with growing waits or after the wait Nubbo asks for. A repeated call never makes a change twice. Deleting a link, file request, gallery, embed, rule or label is not retried.
 
 ## 0.2.7
 

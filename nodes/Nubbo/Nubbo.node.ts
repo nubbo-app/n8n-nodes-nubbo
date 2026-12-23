@@ -233,7 +233,7 @@ const handlers: Record<string, Record<string, Handler>> = {
 				this,
 				'POST',
 				`/v1/files/${encodePath(fileId)}/download-link`,
-				{ body: { expiresIn } },
+				{ body: { expiresIn }, repeatable: true },
 			);
 		},
 		async move(i) {
@@ -254,6 +254,7 @@ const handlers: Record<string, Record<string, Handler>> = {
 				this,
 				'DELETE',
 				`/v1/files/${encodePath(fileId)}/labels/${encodePath(labelId)}`,
+				{ repeatable: true },
 			);
 		},
 		async rename(i) {
@@ -484,6 +485,7 @@ async function projectItems(
 		? await write.call(this, method, `/v1/projects/${encodePath(projectId)}/items`, i, body)
 		: await nubboApiRequest.call(this, method, `/v1/projects/${encodePath(projectId)}/items`, {
 				body,
+				repeatable: true,
 			});
 }
 

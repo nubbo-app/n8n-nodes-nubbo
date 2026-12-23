@@ -1,4 +1,4 @@
-import { createHash } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 
 import type {
 	IBinaryData,
@@ -146,7 +146,7 @@ async function sendParts(
 				this,
 				'POST',
 				`/v1/uploads/${encodePath(start.uploadId)}/parts`,
-				{ body: { partNumbers } },
+				{ body: { partNumbers }, repeatable: true },
 			)) as PartUrls;
 			urls = new Map(signed.parts.map((signedPart) => [signedPart.partNumber, signedPart.url]));
 		}
@@ -184,7 +184,7 @@ export async function uploadFile(this: IExecuteFunctions, itemIndex: number): Pr
 			this,
 			'POST',
 			`/v1/buckets/${encodePath(bucketId)}/uploads`,
-			{ body },
+			{ body, idempotencyKey: `n8n:upload:${randomUUID()}` },
 		)) as UploadStart;
 	} catch (error) {
 		throw toNodeApiError.call(this, error, itemIndex);
@@ -248,7 +248,7 @@ export async function downloadFile(
 		this,
 		'POST',
 		`/v1/files/${encodePath(fileId)}/download-link`,
-		{ body: { expiresIn: DOWNLOAD_LINK_SECONDS } },
+		{ body: { expiresIn: DOWNLOAD_LINK_SECONDS }, repeatable: true },
 	);
 	const url = link.url as string;
 	let response: { body: Readable; headers: Record<string, string | undefined> };

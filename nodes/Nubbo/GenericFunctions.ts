@@ -17,6 +17,7 @@ export interface NubboRequestOptions {
 	body?: IDataObject;
 	headers?: Record<string, string>;
 	idempotencyKey?: string;
+	repeatable?: boolean;
 }
 
 export interface NubboErrorBody extends JsonObject {
@@ -39,6 +40,9 @@ interface NubboFullResponse {
 
 const MAX_RETRIES = 3;
 const MAX_RETRY_AFTER_SECONDS = 60;
+const TEMPORARY_STATUSES = [502, 503, 504];
+const TEMPORARY_WAITS_SECONDS = [2, 4, 8, 16, 32];
+const TEMPORARY_WINDOW_MS = 4 * 60 * 1000;
 const NO_RETRY_CODES = ['API_QUOTA_EXCEEDED', 'API_TRIGGER_TOO_FREQUENT', 'API_KEY_FAILURES'];
 export const PAGE_LIMIT = 100;
 const SEARCH_PAGE_LIMIT = 50;
@@ -56,6 +60,14 @@ export class NubboRequestError extends Error {
 const headerOf = (headers: NubboFullResponse['headers'], name: string): string | undefined => {
 	const value = headers[name.toLowerCase()];
 	return Array.isArray(value) ? value[0] : value;
+};
+
+const retryAfterOf = (headers: NubboFullResponse['headers']): number | undefined => {
+	const value = headerOf(headers, 'retry-after')?.trim();
+	if (!value) return undefined;
+	if (/^\d+$/.test(value)) return Number(value);
+	const date = Date.parse(value);
+	return Number.isNaN(date) ? undefined : Math.max(0, Math.ceil((date - Date.now()) / 1000));
 };
 
 const errorBodyOf = (statusCode: number, body: unknown): NubboErrorBody => {
@@ -103,7 +115,11 @@ export async function nubboRawRequest(
 	};
 	if (options.body !== undefined) request.body = options.body;
 
-	for (let attempt = 0; ; attempt++) {
+	const startedAt = Date.now();
+	const canRepeat = method === 'GET' || Boolean(options.idempotencyKey) || options.repeatable;
+	let rateLimited = 0;
+	let temporary = 0;
+	for (;;) {
 		const response = (await this.helpers.httpRequestWithAuthentication.call(
 			this,
 			'nubboApi',
@@ -111,17 +127,26 @@ export async function nubboRawRequest(
 		)) as NubboFullResponse;
 		if (response.statusCode < 400) return response.body === '' ? undefined : response.body;
 		const body = errorBodyOf(response.statusCode, response.body);
-		const retryAfterHeader = headerOf(response.headers, 'retry-after');
-		const retryAfter = retryAfterHeader ? Number(retryAfterHeader) : undefined;
-		const canRetry =
-			response.statusCode === 429 &&
-			!NO_RETRY_CODES.includes(body.code) &&
-			attempt < MAX_RETRIES &&
-			retryAfter !== undefined &&
-			Number.isFinite(retryAfter) &&
-			retryAfter <= MAX_RETRY_AFTER_SECONDS;
-		if (!canRetry) throw new NubboRequestError(response.statusCode, body, retryAfter);
-		await sleep(Math.max(1, retryAfter) * 1000);
+		const retryAfter = retryAfterOf(response.headers);
+		let wait: number | undefined;
+		if (response.statusCode === 429) {
+			if (!NO_RETRY_CODES.includes(body.code) && rateLimited++ < MAX_RETRIES) wait = retryAfter;
+		} else if (
+			canRepeat &&
+			(TEMPORARY_STATUSES.includes(response.statusCode) ||
+				(temporary > 0 && body.code === 'API_IDEMPOTENCY_IN_PROGRESS'))
+		) {
+			const growing = TEMPORARY_WAITS_SECONDS[temporary++];
+			if (growing !== undefined) wait = retryAfter ?? growing;
+		}
+		if (
+			wait === undefined ||
+			wait > MAX_RETRY_AFTER_SECONDS ||
+			(temporary > 0 && Date.now() - startedAt + wait * 1000 > TEMPORARY_WINDOW_MS)
+		) {
+			throw new NubboRequestError(response.statusCode, body, retryAfter);
+		}
+		await sleep(Math.max(1, wait) * 1000);
 	}
 }
 
