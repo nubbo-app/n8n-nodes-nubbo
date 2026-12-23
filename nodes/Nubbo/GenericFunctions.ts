@@ -19,6 +19,7 @@ export interface NubboRequestOptions {
 	idempotencyKey?: string;
 	repeatable?: boolean;
 	stopsOnNubboError?: boolean;
+	busyCode?: string;
 	timeout?: number;
 }
 
@@ -45,6 +46,8 @@ const MAX_RETRY_AFTER_SECONDS = 60;
 const TEMPORARY_STATUSES = [502, 503, 504];
 const TEMPORARY_WAITS_SECONDS = [2, 4, 8, 16, 32];
 const TEMPORARY_WINDOW_MS = 4 * 60 * 1000;
+const BUSY_WAIT_SECONDS = 5;
+const BUSY_WINDOW_MS = 7 * 60 * 1000;
 const NO_RETRY_CODES = ['API_QUOTA_EXCEEDED', 'API_TRIGGER_TOO_FREQUENT', 'API_KEY_FAILURES'];
 export const PAGE_LIMIT = 100;
 const SEARCH_PAGE_LIMIT = 50;
@@ -131,6 +134,14 @@ export async function nubboRawRequest(
 		if (response.statusCode < 400) return response.body === '' ? undefined : response.body;
 		const body = errorBodyOf(response.statusCode, response.body);
 		const retryAfter = retryAfterOf(response.headers);
+		if (
+			body.code &&
+			body.code === options.busyCode &&
+			Date.now() - startedAt + BUSY_WAIT_SECONDS * 1000 <= BUSY_WINDOW_MS
+		) {
+			await sleep(BUSY_WAIT_SECONDS * 1000);
+			continue;
+		}
 		let wait: number | undefined;
 		if (response.statusCode === 429) {
 			if (!NO_RETRY_CODES.includes(body.code) && rateLimited++ < MAX_RETRIES) wait = retryAfter;

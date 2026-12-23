@@ -15,6 +15,7 @@ import {
 	idempotencyKeyOf,
 	nubboApiRequest,
 	nubboRawRequest,
+	NubboRequestError,
 	toNodeApiError,
 } from './GenericFunctions';
 
@@ -22,6 +23,7 @@ type Readable = Awaited<ReturnType<IExecuteFunctions['helpers']['getBinaryStream
 
 const PART_URL_BATCH = 100;
 const DOWNLOAD_LINK_SECONDS = 900;
+const BEING_SAVED_CODE = 'FILES_RENAME_IN_PROGRESS';
 
 interface UploadStart extends IDataObject {
 	uploadId: string;
@@ -206,6 +208,7 @@ export async function uploadFile(this: IExecuteFunctions, itemIndex: number): Pr
 			'POST',
 			`/v1/uploads/${encodePath(start.uploadId)}/complete`,
 			{
+				busyCode: BEING_SAVED_CODE,
 				idempotencyKey: idempotencyKeyOf.call(
 					this,
 					itemIndex,
@@ -214,7 +217,8 @@ export async function uploadFile(this: IExecuteFunctions, itemIndex: number): Pr
 			},
 		)) as IDataObject;
 	} catch (error) {
-		if (start.multipart) {
+		const beingSaved = error instanceof NubboRequestError && error.body.code === BEING_SAVED_CODE;
+		if (start.multipart && !beingSaved) {
 			await nubboRawRequest
 				.call(this, 'DELETE', `/v1/uploads/${encodePath(start.uploadId)}`)
 				.catch((abortError: unknown) => {
