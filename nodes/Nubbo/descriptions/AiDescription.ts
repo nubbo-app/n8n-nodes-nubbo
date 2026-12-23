@@ -63,13 +63,15 @@ export const aiOperations: INodeProperties[] = [
 			{
 				name: 'Get Credits',
 				value: 'getCredits',
-				description: 'Get the AI credits left in the space',
+				description:
+					'Get the AI credits left in the space. Needs a key that is allowed to use Nubbo AI.',
 				action: 'Get the AI credits',
 			},
 			{
 				name: 'Get Document',
 				value: 'getDocument',
-				description: 'Get the state of an AI document and the ID of its Markdown file',
+				description:
+					'Get an AI document and the ID of its Markdown file. Needs a key that is allowed to use Nubbo AI.',
 				action: 'Get an AI document',
 			},
 			{

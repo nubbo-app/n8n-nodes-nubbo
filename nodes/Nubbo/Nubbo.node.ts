@@ -741,14 +741,18 @@ const handlers: Record<string, Record<string, Handler>> = {
 	},
 	ai: {
 		async askFolder(i) {
-			return await nubboApiRequest.call(this, 'POST', '/v1/ai/ask', {
-				body: {
+			return await write.call(
+				this,
+				'POST',
+				'/v1/ai/ask',
+				i,
+				{
 					bucketId: locatorOf.call(this, 'bucketId', i),
 					path: folderOf(this.getNodeParameter('folderPath', i, '') as string),
 					question: this.getNodeParameter('question', i) as string,
 				},
-				timeout: AI_TIMEOUT_MS,
-			});
+				{ stopsOnNubboError: true, timeout: AI_TIMEOUT_MS },
+			);
 		},
 		async getCredits() {
 			return await nubboApiRequest.call(this, 'GET', '/v1/ai/credits');
