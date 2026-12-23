@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.8
+
+- **Move**, **Rename** and **Operation › Get** say that a move or a folder rename that continues in the background, for example one that stopped partway, returns `operationId` and `status` instead of the result. The README shows an example and how to follow it with **Operation › Get**. The output itself is unchanged.
+
 ## 0.2.7
 
 - In the Nubbo Trigger node, **Folder Path** and **Event Types** are now under **Options**. Saved workflows keep the values they had: the node says so and uses them until you set the option.
