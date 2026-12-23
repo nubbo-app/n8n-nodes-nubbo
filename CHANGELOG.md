@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.7
+
+- In the Nubbo Trigger node, **Folder Path** and **Event Types** are now under **Options**. Saved workflows keep the values they had: the node says so and uses them until you set the option.
+
 ## 0.2.6
 
 - The saved search events and «Rule Paused Creator Removed» are back in the event types of **New Activity** and **Activity › Get Many**, marked «(Deprecated)», so workflows saved with them stay valid. Nubbo accepts them and they match nothing.

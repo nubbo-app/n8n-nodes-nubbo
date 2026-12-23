@@ -119,11 +119,20 @@ export class NubboTrigger implements INodeType {
 			{
 				displayName: 'Folder Path',
 				name: 'prefix',
-				type: 'string',
+				type: 'hidden',
 				default: '',
-				placeholder: 'invoices/',
-				description: 'Only files under this folder; works with or without a bucket',
 				displayOptions: { show: { event: ['newFile'] } },
+			},
+			{
+				displayName:
+					'This node was saved with a folder path, which applies unless you add Folder Path in Options. Leave it empty there to watch every folder.',
+				name: 'savedPrefixNotice',
+				type: 'notice',
+				default: '',
+				displayOptions: {
+					show: { event: ['newFile'], prefix: [{ _cnd: { not: '' } }] },
+					hide: { '/options.prefix': [{ _cnd: { exists: true } }] },
+				},
 			},
 			searchLocator(
 				'inboxId',
@@ -135,11 +144,20 @@ export class NubboTrigger implements INodeType {
 			{
 				displayName: 'Event Types',
 				name: 'types',
-				type: 'multiOptions',
-				options: ACTIVITY_TYPE_OPTIONS,
+				type: 'hidden',
 				default: [],
-				description: 'Every type when empty',
 				displayOptions: { show: { event: ['newActivity'] } },
+			},
+			{
+				displayName:
+					'This node was saved with event types, which apply unless you add Event Types in Options. Leave them empty there to watch every type.',
+				name: 'savedTypesNotice',
+				type: 'notice',
+				default: '',
+				displayOptions: {
+					show: { event: ['newActivity'], types: [{ _cnd: { exists: true } }] },
+					hide: { '/options.types': [{ _cnd: { exists: true } }] },
+				},
 			},
 			{
 				displayName: 'Options',
@@ -148,6 +166,24 @@ export class NubboTrigger implements INodeType {
 				placeholder: 'Add Option',
 				default: {},
 				options: [
+					{
+						displayName: 'Event Types',
+						name: 'types',
+						type: 'multiOptions',
+						options: ACTIVITY_TYPE_OPTIONS,
+						default: [],
+						description: 'Every type when empty',
+						displayOptions: { show: { '/event': ['newActivity'] } },
+					},
+					{
+						displayName: 'Folder Path',
+						name: 'prefix',
+						type: 'string',
+						default: '',
+						placeholder: 'invoices/',
+						description: 'Only files under this folder; works with or without a bucket',
+						displayOptions: { show: { '/event': ['newFile'] } },
+					},
 					{
 						displayName: "Ignore Changes Made with This Credential's API Key",
 						name: 'ignoreOwnChanges',
@@ -199,14 +235,14 @@ export class NubboTrigger implements INodeType {
 		const qs: IDataObject = {};
 		if (event === 'newFile') {
 			const bucketId = this.getNodeParameter('bucketId', '', { extractValue: true }) as string;
-			const prefix = folderOf(this.getNodeParameter('prefix', '') as string);
+			const prefix = folderOf((options.prefix ?? this.getNodeParameter('prefix', '')) as string);
 			if (bucketId) qs.bucketId = bucketId;
 			if (prefix) qs.prefix = prefix;
 		} else if (event === 'newInboxUpload') {
 			const inboxId = this.getNodeParameter('inboxId', '', { extractValue: true }) as string;
 			if (inboxId) qs.inboxId = inboxId;
 		} else {
-			const types = this.getNodeParameter('types', []) as string[];
+			const types = (options.types ?? this.getNodeParameter('types', [])) as string[];
 			if (types.length > 0) qs.types = types.join(',');
 		}
 
