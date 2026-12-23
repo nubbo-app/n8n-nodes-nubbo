@@ -44,6 +44,7 @@ import {
 	linkFields,
 	linkOperations,
 } from './descriptions/ShareDescription';
+import { statsFields, statsOperations } from './descriptions/StatsDescription';
 import {
 	encodePath,
 	idempotencyKeyOf,
@@ -56,6 +57,8 @@ import { downloadFile, folderOf, uploadFile } from './Transfer';
 
 type Result = IDataObject | IDataObject[];
 type Handler = (this: IExecuteFunctions, i: number) => Promise<Result>;
+
+const STATS_WINDOW_FILTERS = ['from', 'to', 'granularity'];
 
 const listOf = (value: unknown): string[] => {
 	const values = Array.isArray(value) ? value : String(value ?? '').split(',');
@@ -565,7 +568,50 @@ const handlers: Record<string, Record<string, Handler>> = {
 			);
 		},
 	},
+	stats: {
+		async getActivity(i) {
+			return await stats.call(this, i, 'activity', ['bucketId', 'projectId', 'memberId']);
+		},
+		async getAi(i) {
+			return await stats.call(this, i, 'ai', ['bucketId', 'projectId']);
+		},
+		async getGallery(i) {
+			return await stats.call(this, i, `galleries/${idPathOf.call(this, 'galleryId', i)}`);
+		},
+		async getInbox(i) {
+			return await stats.call(this, i, `inboxes/${idPathOf.call(this, 'inboxId', i)}`);
+		},
+		async getLink(i) {
+			return await stats.call(this, i, `links/${idPathOf.call(this, 'linkId', i)}`);
+		},
+		async getMemberProjects(i) {
+			const memberId = encodePath(locatorOf.call(this, 'memberId', i));
+			return await stats.call(this, i, `members/${memberId}/projects`, ['metric']);
+		},
+		async getMembers(i) {
+			const qs = statsQsOf.call(this, i, ['bucketId', 'metric']);
+			return await pageOf.call(this, '/v1/stats/members', qs, i);
+		},
+		async getOverview(i) {
+			return await stats.call(this, i, 'overview', ['bucketId', 'projectId', 'memberId']);
+		},
+		async getProjectMembers(i) {
+			const projectId = encodePath(locatorOf.call(this, 'projectId', i));
+			const qs = statsQsOf.call(this, i, ['bucketId', 'metric']);
+			return await pageOf.call(this, `/v1/stats/projects/${projectId}/members`, qs, i);
+		},
+		async getSharing(i) {
+			return await stats.call(this, i, 'deliveries', ['bucketId', 'projectId']);
+		},
+		async getStorage(i) {
+			return await stats.call(this, i, 'storage', ['bucketId', 'projectId']);
+		},
+	},
 };
+
+function idPathOf(this: IExecuteFunctions, name: string, i: number): string {
+	return encodePath(this.getNodeParameter(name, i) as string);
+}
 
 async function setFavorite(
 	this: IExecuteFunctions,
@@ -586,6 +632,28 @@ async function setHidden(
 	return await write.call(this, 'POST', '/v1/files/hide', i, {
 		fileIds: fileIdsOf.call(this, i),
 		hidden,
+	});
+}
+
+function statsQsOf(this: IExecuteFunctions, i: number, filters: string[]): IDataObject {
+	const options = this.getNodeParameter('statsOptions', i, {}) as IDataObject;
+	const qs: IDataObject = {};
+	for (const name of [...STATS_WINDOW_FILTERS, ...filters]) qs[name] = options[name];
+	for (const name of ['from', 'to']) {
+		const day = qs[name] as unknown;
+		if (day) qs[name] = (day instanceof Date ? day.toISOString() : String(day)).slice(0, 10);
+	}
+	return qsOf(qs);
+}
+
+async function stats(
+	this: IExecuteFunctions,
+	i: number,
+	path: string,
+	filters: string[] = [],
+): Promise<IDataObject> {
+	return await nubboApiRequest.call(this, 'GET', `/v1/stats/${path}`, {
+		qs: statsQsOf.call(this, i, filters),
 	});
 }
 
@@ -654,6 +722,7 @@ export class Nubbo implements INodeType {
 					{ name: 'Operation', value: 'operation' },
 					{ name: 'Project', value: 'project' },
 					{ name: 'Share Link', value: 'link' },
+					{ name: 'Statistic', value: 'stats' },
 					{ name: 'Trash', value: 'trash' },
 				],
 				default: 'file',
@@ -683,6 +752,8 @@ export class Nubbo implements INodeType {
 			...projectFields,
 			...linkOperations,
 			...linkFields,
+			...statsOperations,
+			...statsFields,
 			...trashOperations,
 			...trashFields,
 		],
@@ -712,6 +783,19 @@ export class Nubbo implements INodeType {
 					this,
 					'/v1/labels',
 					(label) => label.name as string,
+					filter,
+					paginationToken,
+				);
+			},
+			async searchMembers(
+				this: ILoadOptionsFunctions,
+				filter?: string,
+				paginationToken?: string,
+			): Promise<INodeListSearchResult> {
+				return await searchListOf.call(
+					this,
+					'/v1/team/members',
+					(member) => `${member.name as string} (${member.email as string})`,
 					filter,
 					paginationToken,
 				);
