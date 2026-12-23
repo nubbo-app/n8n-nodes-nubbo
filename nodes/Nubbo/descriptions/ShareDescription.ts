@@ -31,7 +31,7 @@ const crudOperations = (
 		{
 			name: 'Delete',
 			value: 'delete',
-			description: `Delete a ${singular}`,
+			description: `Delete a ${singular} for good. Its files stay. This cannot be undone.`,
 			action: `Delete a ${singular}`,
 		},
 		{

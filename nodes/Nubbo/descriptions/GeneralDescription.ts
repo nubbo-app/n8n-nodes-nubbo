@@ -51,9 +51,16 @@ export const operationOperations: INodeProperties[] = [
 		displayOptions: { show: { resource: ['operation'] } },
 		options: [
 			{
+				name: 'Cancel',
+				value: 'cancel',
+				description:
+					'Stop an operation that is queued or running. What was already done stays done.',
+				action: 'Cancel a background operation',
+			},
+			{
 				name: 'Get',
 				value: 'get',
-				description: 'Get the state of a move or rename that runs in the background',
+				description: 'Get the state of an operation that runs in the background',
 				action: 'Get a background operation',
 			},
 		],
@@ -65,7 +72,7 @@ export const operationFields: INodeProperties[] = [
 	idField(
 		'operationId',
 		'Operation ID',
-		showFor('operation', ['get']),
-		'The operationId a move or rename answered with',
+		showFor('operation', ['cancel', 'get']),
+		'The operationId another action answered with',
 	),
 ];

@@ -18,7 +18,8 @@ export interface NubboRequestOptions {
 	headers?: Record<string, string>;
 	idempotencyKey?: string;
 	repeatable?: boolean;
-	numbersNames?: boolean;
+	stopsOnNubboError?: boolean;
+	timeout?: number;
 }
 
 export interface NubboErrorBody extends JsonObject {
@@ -115,6 +116,7 @@ export async function nubboRawRequest(
 		ignoreHttpStatusErrors: true,
 	};
 	if (options.body !== undefined) request.body = options.body;
+	if (options.timeout !== undefined) request.timeout = options.timeout;
 
 	const startedAt = Date.now();
 	const canRepeat = method === 'GET' || Boolean(options.idempotencyKey) || options.repeatable;
@@ -134,7 +136,7 @@ export async function nubboRawRequest(
 			if (!NO_RETRY_CODES.includes(body.code) && rateLimited++ < MAX_RETRIES) wait = retryAfter;
 		} else if (
 			canRepeat &&
-			!(options.numbersNames && response.statusCode >= 500 && body.code) &&
+			!(options.stopsOnNubboError && response.statusCode >= 500 && body.code) &&
 			(TEMPORARY_STATUSES.includes(response.statusCode) ||
 				(temporary > 0 && body.code === 'API_IDEMPOTENCY_IN_PROGRESS'))
 		) {
@@ -200,13 +202,18 @@ export async function nubboApiRequestAllItems(
 	path: string,
 	qs: IDataObject,
 	limit?: number,
+	sendsLimit = true,
 ): Promise<IDataObject[]> {
 	const items: IDataObject[] = [];
 	let cursor: string | null | undefined;
 	do {
 		const pageLimit = limit === undefined ? PAGE_LIMIT : Math.min(PAGE_LIMIT, limit - items.length);
 		const page = (await nubboApiRequest.call(this, 'GET', path, {
-			qs: { ...qs, limit: pageLimit, ...(cursor ? { cursor } : {}) },
+			qs: {
+				...qs,
+				...(sendsLimit ? { limit: pageLimit } : {}),
+				...(cursor ? { cursor } : {}),
+			},
 		})) as unknown as NubboPage;
 		items.push(...page.data);
 		cursor = page.nextCursor;

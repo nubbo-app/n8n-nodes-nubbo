@@ -50,13 +50,12 @@ import {
 	nubboApiRequest,
 	nubboApiRequestAllItems,
 	searchListOf,
+	type NubboRequestOptions,
 } from './GenericFunctions';
 import { downloadFile, folderOf, uploadFile } from './Transfer';
 
 type Result = IDataObject | IDataObject[];
 type Handler = (this: IExecuteFunctions, i: number) => Promise<Result>;
-
-const MAX_FILE_IDS = 1000;
 
 const listOf = (value: unknown): string[] => {
 	const values = Array.isArray(value) ? value : String(value ?? '').split(',');
@@ -99,12 +98,17 @@ function locatorOf(this: IExecuteFunctions, name: string, i: number): string {
 
 function fileIdsOf(this: IExecuteFunctions, i: number): string[] {
 	const fileIds = listOf(this.getNodeParameter('fileIds', i));
-	if (fileIds.length === 0 || fileIds.length > MAX_FILE_IDS) {
-		throw new NodeOperationError(this.getNode(), 'Send from 1 to 1,000 file IDs', {
-			itemIndex: i,
-		});
+	if (fileIds.length === 0) {
+		throw new NodeOperationError(this.getNode(), 'Send at least one file ID', { itemIndex: i });
 	}
 	return fileIds;
+}
+
+function destinationOf(this: IExecuteFunctions, i: number): IDataObject {
+	return {
+		bucketId: locatorOf.call(this, 'destinationBucketId', i),
+		path: folderOf(this.getNodeParameter('destinationPath', i, '') as string),
+	};
 }
 
 async function pageOf(
@@ -112,10 +116,11 @@ async function pageOf(
 	path: string,
 	qs: IDataObject,
 	i: number,
+	sendsLimit = true,
 ): Promise<IDataObject[]> {
 	const returnAll = this.getNodeParameter('returnAll', i) as boolean;
 	const limit = returnAll ? undefined : (this.getNodeParameter('limit', i) as number);
-	return await nubboApiRequestAllItems.call(this, path, qs, limit);
+	return await nubboApiRequestAllItems.call(this, path, qs, limit, sendsLimit);
 }
 
 async function write(
@@ -124,11 +129,11 @@ async function write(
 	path: string,
 	i: number,
 	body?: IDataObject,
-	numbersNames = false,
+	options: Pick<NubboRequestOptions, 'stopsOnNubboError'> = {},
 ): Promise<IDataObject> {
 	return await nubboApiRequest.call(this, method, path, {
+		...options,
 		body,
-		numbersNames,
 		idempotencyKey: idempotencyKeyOf.call(this, i),
 	});
 }
@@ -203,6 +208,9 @@ const handlers: Record<string, Record<string, Handler>> = {
 		},
 	},
 	file: {
+		async addFavorite(i) {
+			return await setFavorite.call(this, i, true);
+		},
 		async addLabel(i) {
 			const fileId = this.getNodeParameter('fileId', i) as string;
 			const labelId = locatorOf.call(this, 'labelId', i);
@@ -211,6 +219,37 @@ const handlers: Record<string, Record<string, Handler>> = {
 				'POST',
 				`/v1/files/${encodePath(fileId)}/labels/${encodePath(labelId)}`,
 				i,
+			);
+		},
+		async compress(i) {
+			const options = this.getNodeParameter('compressOptions', i, {}) as IDataObject;
+			return await write.call(
+				this,
+				'POST',
+				'/v1/files/compress',
+				i,
+				{
+					fileIds: fileIdsOf.call(this, i),
+					destination: destinationOf.call(this, i),
+					name: (this.getNodeParameter('name', i) as string).trim(),
+					...bodyOf(options),
+				},
+				{ stopsOnNubboError: options.conflict === 'rename' },
+			);
+		},
+		async copy(i) {
+			const options = this.getNodeParameter('copyOptions', i, {}) as IDataObject;
+			return await write.call(
+				this,
+				'POST',
+				'/v1/files/copy',
+				i,
+				{
+					fileIds: fileIdsOf.call(this, i),
+					destination: destinationOf.call(this, i),
+					...bodyOf(options),
+				},
+				{ stopsOnNubboError: options.conflict === 'rename' },
 			);
 		},
 		async get(i) {
@@ -238,16 +277,19 @@ const handlers: Record<string, Record<string, Handler>> = {
 				{ body: { expiresIn }, repeatable: true },
 			);
 		},
+		async hide(i) {
+			return await setHidden.call(this, i, true);
+		},
 		async move(i) {
 			const options = this.getNodeParameter('moveOptions', i, {}) as IDataObject;
 			return await write.call(this, 'POST', '/v1/files/move', i, {
 				fileIds: fileIdsOf.call(this, i),
-				destination: {
-					bucketId: locatorOf.call(this, 'destinationBucketId', i),
-					path: folderOf(this.getNodeParameter('destinationPath', i, '') as string),
-				},
+				destination: destinationOf.call(this, i),
 				...bodyOf(options),
 			});
+		},
+		async removeFavorite(i) {
+			return await setFavorite.call(this, i, false);
 		},
 		async removeLabel(i) {
 			const fileId = this.getNodeParameter('fileId', i) as string;
@@ -271,7 +313,7 @@ const handlers: Record<string, Record<string, Handler>> = {
 					name: (this.getNodeParameter('name', i) as string).trim(),
 					...bodyOf(options),
 				},
-				options.conflict === 'rename',
+				{ stopsOnNubboError: options.conflict === 'rename' },
 			);
 		},
 		async search(i) {
@@ -287,6 +329,9 @@ const handlers: Record<string, Record<string, Handler>> = {
 				sizeMax: filters.sizeMax || undefined,
 			});
 			return await pageOf.call(this, '/v1/files/search', qs, i);
+		},
+		async show(i) {
+			return await setHidden.call(this, i, false);
 		},
 		async trash(i) {
 			return await write.call(this, 'POST', '/v1/files/trash', i, {
@@ -310,11 +355,21 @@ const handlers: Record<string, Record<string, Handler>> = {
 					path: folderOf(this.getNodeParameter('path', i) as string),
 					...bodyOf(options),
 				},
-				options.conflict === 'rename',
+				{ stopsOnNubboError: options.conflict === 'rename' },
 			);
 		},
 	},
 	trash: {
+		async delete(i) {
+			return await write.call(this, 'POST', '/v1/trash/delete', i, {
+				fileIds: fileIdsOf.call(this, i),
+			});
+		},
+		async empty(i) {
+			return await write.call(this, 'POST', '/v1/trash/empty', i, {
+				bucketId: locatorOf.call(this, 'bucketId', i),
+			});
+		},
 		async getAll(i) {
 			const filters = this.getNodeParameter('trashFilters', i, {}) as IDataObject;
 			return await pageOf.call(this, '/v1/trash', qsOf(filters), i);
@@ -365,6 +420,18 @@ const handlers: Record<string, Record<string, Handler>> = {
 		async addItems(i) {
 			return await projectItems.call(this, 'POST', i);
 		},
+		async create(i) {
+			const fields = this.getNodeParameter('additionalFields', i, {}) as IDataObject;
+			return await write.call(this, 'POST', '/v1/projects', i, {
+				name: this.getNodeParameter('name', i) as string,
+				...bodyOf(fields),
+				...projectItemsOf.call(this, i),
+			});
+		},
+		async delete(i) {
+			const projectId = locatorOf.call(this, 'projectId', i);
+			return await remove.call(this, `/v1/projects/${encodePath(projectId)}`, projectId);
+		},
 		async get(i) {
 			const projectId = locatorOf.call(this, 'projectId', i);
 			return await nubboApiRequest.call(this, 'GET', `/v1/projects/${encodePath(projectId)}`);
@@ -376,8 +443,23 @@ const handlers: Record<string, Record<string, Handler>> = {
 		async removeItems(i) {
 			return await projectItems.call(this, 'DELETE', i);
 		},
+		async update(i) {
+			const projectId = locatorOf.call(this, 'projectId', i);
+			const fields = this.getNodeParameter('updateFields', i, {}) as IDataObject;
+			return await write.call(
+				this,
+				'PATCH',
+				`/v1/projects/${encodePath(projectId)}`,
+				i,
+				bodyOf(fields),
+			);
+		},
 	},
 	operation: {
+		async cancel(i) {
+			const operationId = this.getNodeParameter('operationId', i) as string;
+			return await write.call(this, 'POST', `/v1/operations/${encodePath(operationId)}/cancel`, i);
+		},
 		async get(i) {
 			const operationId = this.getNodeParameter('operationId', i) as string;
 			return await nubboApiRequest.call(this, 'GET', `/v1/operations/${encodePath(operationId)}`);
@@ -474,10 +556,49 @@ const handlers: Record<string, Record<string, Handler>> = {
 	activity: {
 		async getAll(i) {
 			const { keyId, ...filters } = this.getNodeParameter('activityFilters', i, {}) as IDataObject;
-			return await pageOf.call(this, '/v1/activity', qsOf({ ...filters, apiKeyId: keyId }), i);
+			const prefix = filters.prefix ? folderOf(filters.prefix as string) : undefined;
+			return await pageOf.call(
+				this,
+				'/v1/activity',
+				qsOf({ ...filters, prefix, apiKeyId: keyId }),
+				i,
+			);
 		},
 	},
 };
+
+async function setFavorite(
+	this: IExecuteFunctions,
+	i: number,
+	favorite: boolean,
+): Promise<IDataObject> {
+	return await nubboApiRequest.call(this, 'POST', '/v1/files/favorite', {
+		body: { fileIds: fileIdsOf.call(this, i), favorite },
+		repeatable: true,
+	});
+}
+
+async function setHidden(
+	this: IExecuteFunctions,
+	i: number,
+	hidden: boolean,
+): Promise<IDataObject> {
+	return await write.call(this, 'POST', '/v1/files/hide', i, {
+		fileIds: fileIdsOf.call(this, i),
+		hidden,
+	});
+}
+
+function projectItemsOf(this: IExecuteFunctions, i: number): IDataObject {
+	const folders = (this.getNodeParameter('folders.folder', i, []) as IDataObject[]).map(
+		(folder) => ({ bucketId: folder.bucketId, path: folderOf((folder.path as string) ?? '') }),
+	);
+	const resources = this.getNodeParameter('resources.resource', i, []) as IDataObject[];
+	const body: IDataObject = {};
+	if (folders.length > 0) body.folders = folders;
+	if (resources.length > 0) body.resources = resources;
+	return body;
+}
 
 async function projectItems(
 	this: IExecuteFunctions,
@@ -485,18 +606,12 @@ async function projectItems(
 	i: number,
 ): Promise<IDataObject> {
 	const projectId = locatorOf.call(this, 'projectId', i);
-	const folders = (this.getNodeParameter('folders.folder', i, []) as IDataObject[]).map(
-		(folder) => ({ bucketId: folder.bucketId, path: folderOf((folder.path as string) ?? '') }),
-	);
-	const resources = this.getNodeParameter('resources.resource', i, []) as IDataObject[];
-	if (folders.length === 0 && resources.length === 0) {
+	const body = projectItemsOf.call(this, i);
+	if (Object.keys(body).length === 0) {
 		throw new NodeOperationError(this.getNode(), 'Add at least one folder or resource', {
 			itemIndex: i,
 		});
 	}
-	const body: IDataObject = {};
-	if (folders.length > 0) body.folders = folders;
-	if (resources.length > 0) body.resources = resources;
 	return method === 'POST'
 		? await write.call(this, method, `/v1/projects/${encodePath(projectId)}/items`, i, body)
 		: await nubboApiRequest.call(this, method, `/v1/projects/${encodePath(projectId)}/items`, {
