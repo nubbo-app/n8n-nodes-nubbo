@@ -20,7 +20,11 @@ const conflictOption = (values: string[], description: string): INodeProperties 
 	options: [
 		{ name: 'Fail', value: 'fail', description: 'Stop with API_NAME_TAKEN' },
 		{ name: 'Keep Both', value: 'rename', description: 'Use «name (2)» or the next free number' },
-		{ name: 'Replace', value: 'replace', description: 'Overwrite the existing file' },
+		{
+			name: 'Replace',
+			value: 'replace',
+			description: 'Put the new file in its place and send the existing one to the trash',
+		},
 		{ name: 'Skip', value: 'skip', description: 'Leave it as it is' },
 	].filter((option) => values.includes(option.value)),
 	default: 'fail',
