@@ -10,6 +10,7 @@ import type {
 } from 'n8n-workflow';
 import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
+import { aiFields, aiOperations } from './descriptions/AiDescription';
 import { automationFields, automationOperations } from './descriptions/AutomationDescription';
 import {
 	fileFields,
@@ -65,6 +66,8 @@ import { downloadFile, folderOf, uploadFile } from './Transfer';
 
 type Result = IDataObject | IDataObject[];
 type Handler = (this: IExecuteFunctions, i: number) => Promise<Result>;
+
+const AI_TIMEOUT_MS = 5 * 60 * 1000;
 
 const STATS_WINDOW_FILTERS = ['from', 'to', 'granularity'];
 
@@ -140,7 +143,7 @@ async function write(
 	path: string,
 	i: number,
 	body?: IDataObject,
-	options: Pick<NubboRequestOptions, 'stopsOnNubboError'> = {},
+	options: Pick<NubboRequestOptions, 'stopsOnNubboError' | 'timeout'> = {},
 ): Promise<IDataObject> {
 	return await nubboApiRequest.call(this, method, path, {
 		...options,
@@ -708,6 +711,67 @@ const handlers: Record<string, Record<string, Handler>> = {
 			});
 		},
 	},
+	ai: {
+		async askFolder(i) {
+			return await nubboApiRequest.call(this, 'POST', '/v1/ai/ask', {
+				body: {
+					bucketId: locatorOf.call(this, 'bucketId', i),
+					path: folderOf(this.getNodeParameter('folderPath', i, '') as string),
+					question: this.getNodeParameter('question', i) as string,
+				},
+				timeout: AI_TIMEOUT_MS,
+			});
+		},
+		async getCredits() {
+			return await nubboApiRequest.call(this, 'GET', '/v1/ai/credits');
+		},
+		async getDocument(i) {
+			const documentId = idPathOf.call(this, 'documentId', i);
+			return await nubboApiRequest.call(this, 'GET', `/v1/ai/documents/${documentId}`);
+		},
+		async processFile(i) {
+			const action = this.getNodeParameter('aiAction', i) as string;
+			const fields: IDataObject = { action };
+			if (action === 'translate') fields.language = this.getNodeParameter('language', i);
+			if (action === 'extract') {
+				fields.preset = this.getNodeParameter('preset', i, '');
+				if (!fields.preset) fields.instruction = this.getNodeParameter('instruction', i, '');
+			}
+			return await write.call(
+				this,
+				'POST',
+				`/v1/ai/files/${idPathOf.call(this, 'fileId', i)}/process`,
+				i,
+				bodyOf(fields),
+				{ stopsOnNubboError: true, timeout: AI_TIMEOUT_MS },
+			);
+		},
+		async writeDocument(i) {
+			const kind = this.getNodeParameter('documentKind', i) as string;
+			const options = this.getNodeParameter('documentOptions', i, {}) as IDataObject;
+			const task: IDataObject =
+				kind === 'generate'
+					? {
+							template: this.getNodeParameter('template', i, ''),
+							templateId: this.getNodeParameter('templateId', i, ''),
+							instruction: this.getNodeParameter('instruction', i, ''),
+						}
+					: { question: this.getNodeParameter('question', i, '') };
+			return await write.call(
+				this,
+				'POST',
+				'/v1/ai/documents',
+				i,
+				{
+					kind,
+					fileIds: fileIdsOf.call(this, i),
+					output: destinationOf.call(this, i),
+					...bodyOf({ ...task, ...options }),
+				},
+				{ stopsOnNubboError: true },
+			);
+		},
+	},
 };
 
 function idPathOf(this: IExecuteFunctions, name: string, i: number): string {
@@ -843,6 +907,7 @@ export class Nubbo implements INodeType {
 					{ name: 'Folder', value: 'folder' },
 					{ name: 'Gallery', value: 'gallery' },
 					{ name: 'Label', value: 'label' },
+					{ name: 'Nubbo AI', value: 'ai' },
 					{ name: 'Operation', value: 'operation' },
 					{ name: 'Project', value: 'project' },
 					{ name: 'Share Link', value: 'link' },
@@ -873,6 +938,8 @@ export class Nubbo implements INodeType {
 			...galleryFields,
 			...labelOperations,
 			...labelFields,
+			...aiOperations,
+			...aiFields,
 			...operationOperations,
 			...operationFields,
 			...projectOperations,
