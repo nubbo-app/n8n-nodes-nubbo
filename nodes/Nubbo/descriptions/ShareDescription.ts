@@ -397,7 +397,13 @@ const embedOptions: INodeProperties[] = [
 			'The look and behaviour of the embed, as the builder in Nubbo saves it. Anything left out keeps the default of the kind.',
 	},
 	expiresAtField,
-	{ displayName: 'Name', name: 'name', type: 'string', default: '' },
+	{
+		displayName: 'Name',
+		name: 'name',
+		type: 'string',
+		default: '',
+		description: 'The name of the embed in Nubbo. Needed to create one.',
+	},
 	passwordField('Explorer embeds only (4 to 128 characters)'),
 	{
 		displayName: 'Paused',
