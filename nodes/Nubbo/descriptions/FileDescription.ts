@@ -9,8 +9,7 @@ const fileIdsField = (resource: string, operations: string[]): INodeProperties =
 	required: true,
 	default: '',
 	placeholder: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61, 0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a62',
-	description:
-		'IDs of the files or folders, separated by commas, or an array from an expression. Up to 1,000 at once.',
+	description: 'IDs of the files or folders, separated by commas, or an array from an expression',
 	displayOptions: { show: showFor(resource, operations) },
 });
 
@@ -21,7 +20,11 @@ const conflictOption = (values: string[], description: string): INodeProperties 
 	options: [
 		{ name: 'Fail', value: 'fail', description: 'Stop with API_NAME_TAKEN' },
 		{ name: 'Keep Both', value: 'rename', description: 'Use «name (2)» or the next free number' },
-		{ name: 'Replace', value: 'replace', description: 'Overwrite the existing file' },
+		{
+			name: 'Replace',
+			value: 'replace',
+			description: 'Put the new one in its place and send the existing one to the trash',
+		},
 		{ name: 'Skip', value: 'skip', description: 'Leave it as it is' },
 	].filter((option) => values.includes(option.value)),
 	default: 'fail',
@@ -43,6 +46,26 @@ export const fileOperations: INodeProperties[] = [
 				action: 'Add a label to a file',
 			},
 			{
+				name: 'Add to Favorites',
+				value: 'addFavorite',
+				description: 'Add files and folders to the favorites of the person who created the key',
+				action: 'Add files to favorites',
+			},
+			{
+				name: 'Compress',
+				value: 'compress',
+				description:
+					'Put files and folders into a new ZIP in a folder. The ZIP is created in the background and the call returns an operation ID.',
+				action: 'Compress files into a ZIP',
+			},
+			{
+				name: 'Copy',
+				value: 'copy',
+				description:
+					'Copy files and folders of one bucket into a folder, of the same bucket or another one. The originals stay. The copy runs in the background and returns an operation ID.',
+				action: 'Copy files and folders',
+			},
+			{
 				name: 'Download',
 				value: 'download',
 				description: 'Download a file as binary data, straight from the storage provider',
@@ -52,7 +75,7 @@ export const fileOperations: INodeProperties[] = [
 				name: 'Get',
 				value: 'get',
 				description: 'Get a file or folder',
-				action: 'Get a file',
+				action: 'Get a file or folder',
 			},
 			{
 				name: 'Get Download Link',
@@ -67,10 +90,25 @@ export const fileOperations: INodeProperties[] = [
 				action: 'Get many files in a folder',
 			},
 			{
+				name: 'Hide',
+				value: 'hide',
+				description:
+					'Hide files and folders in Nubbo for everyone in the space. A share link of a folder still includes them.',
+				action: 'Hide files and folders',
+			},
+			{
 				name: 'Move',
 				value: 'move',
-				description: 'Move files and folders into a folder, of the same bucket or another one',
-				action: 'Move files',
+				description:
+					'Move files and folders into a folder, of the same bucket or another one. A move that continues in the background returns an operation ID.',
+				action: 'Move files and folders',
+			},
+			{
+				name: 'Remove From Favorites',
+				value: 'removeFavorite',
+				description:
+					'Take files and folders out of the favorites of the person who created the key',
+				action: 'Remove files from favorites',
 			},
 			{
 				name: 'Remove Label',
@@ -81,8 +119,9 @@ export const fileOperations: INodeProperties[] = [
 			{
 				name: 'Rename',
 				value: 'rename',
-				description: 'Rename a file or folder',
-				action: 'Rename a file',
+				description:
+					'Rename a file or folder. A folder rename or a rename of a very large file that continues in the background returns an operation ID.',
+				action: 'Rename a file or folder',
 			},
 			{
 				name: 'Search',
@@ -91,10 +130,16 @@ export const fileOperations: INodeProperties[] = [
 				action: 'Search files',
 			},
 			{
+				name: 'Show',
+				value: 'show',
+				description: 'Show hidden files and folders again',
+				action: 'Show files and folders',
+			},
+			{
 				name: 'Trash',
 				value: 'trash',
 				description: 'Send files and folders to the trash',
-				action: 'Send files to the trash',
+				action: 'Move files to the trash',
 			},
 			{
 				name: 'Upload',
@@ -228,19 +273,71 @@ export const fileFields: INodeProperties[] = [
 		placeholder: 'Add Option',
 		default: {},
 		displayOptions: { show: showFor('file', ['rename']) },
-		options: [conflictOption(['fail', 'rename'], 'What to do when the new name is taken')],
+		options: [conflictOption(['fail', 'rename', 'replace'], 'What to do when the new name is taken')],
 	},
 
-	fileIdsField('file', ['move', 'trash']),
-	locator('destinationBucketId', 'Destination Bucket', 'searchBuckets', showFor('file', ['move'])),
+	fileIdsField('file', [
+		'addFavorite',
+		'compress',
+		'copy',
+		'hide',
+		'move',
+		'removeFavorite',
+		'show',
+		'trash',
+	]),
+	locator(
+		'destinationBucketId',
+		'Destination Bucket',
+		'searchBuckets',
+		showFor('file', ['compress', 'copy', 'move']),
+	),
 	{
 		displayName: 'Destination Folder',
 		name: 'destinationPath',
 		type: 'string',
 		default: '',
 		placeholder: 'archive/2026/',
-		description: 'The folder to move into; empty for the root of the bucket',
-		displayOptions: { show: showFor('file', ['move']) },
+		description: 'The folder the items go to; empty for the root of the bucket',
+		displayOptions: { show: showFor('file', ['compress', 'copy', 'move']) },
+	},
+	{
+		displayName: 'ZIP Name',
+		name: 'name',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'invoices-2026',
+		description: 'The name of the ZIP, without a path; .zip is added when it is missing',
+		displayOptions: { show: showFor('file', ['compress']) },
+	},
+	{
+		displayName: 'Options',
+		name: 'compressOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: { show: showFor('file', ['compress']) },
+		options: [
+			conflictOption(
+				['fail', 'rename'],
+				'What to do when a file with this name is already in the folder',
+			),
+		],
+	},
+	{
+		displayName: 'Options',
+		name: 'copyOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: { show: showFor('file', ['copy']) },
+		options: [
+			conflictOption(
+				['fail', 'rename', 'replace', 'skip'],
+				'What to do when an item with the same name is at the destination. Keep Both makes a duplicate when the items are copied into their own folder. With Replace, a folder merges into the one already there and only its clashing files are replaced.',
+			),
+		],
 	},
 	{
 		displayName: 'Options',
@@ -251,8 +348,8 @@ export const fileFields: INodeProperties[] = [
 		displayOptions: { show: showFor('file', ['move']) },
 		options: [
 			conflictOption(
-				['fail', 'rename', 'skip'],
-				'What to do when an item with the same name is at the destination. With Keep Both, a folder moved to another bucket merges into the folder already there and only its clashing files get a number.',
+				['fail', 'rename', 'replace', 'skip'],
+				'What to do when an item with the same name is at the destination. With Keep Both, a folder moved to another bucket merges into the folder already there and only its clashing files get a number. With Replace, a folder merges into the one already there and only its clashing files are replaced.',
 			),
 		],
 	},
@@ -277,6 +374,25 @@ export const fileFields: INodeProperties[] = [
 		default: {},
 		displayOptions: { show: showFor('file', ['getAll']) },
 		options: [
+			{
+				displayName: 'Favorites Only',
+				name: 'favoritesOnly',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to return only the favorites of the person who created the key',
+			},
+			{
+				displayName: 'Hidden Items',
+				name: 'hidden',
+				type: 'options',
+				options: [
+					{ name: 'Exclude', value: 'exclude', description: 'Leave hidden items out' },
+					{ name: 'Include', value: 'include', description: 'Return them with the rest' },
+					{ name: 'Only', value: 'only', description: 'Return only the hidden items' },
+				],
+				default: 'include',
+				description: 'Which hidden items to return; wins over Include Hidden when both are set',
+			},
 			{
 				displayName: 'Include Hidden',
 				name: 'includeHidden',
@@ -332,12 +448,31 @@ export const fileFields: INodeProperties[] = [
 				description: 'File extensions without the dot, separated by commas',
 			},
 			{
+				displayName: 'Favorites Only',
+				name: 'favoritesOnly',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to return only the favorites of the person who created the key',
+			},
+			{
 				displayName: 'Folder Path',
 				name: 'prefix',
 				type: 'string',
 				default: '',
 				placeholder: 'invoices/',
 				description: 'Search inside this folder and its subfolders; needs Bucket ID',
+			},
+			{
+				displayName: 'Hidden Items',
+				name: 'hidden',
+				type: 'options',
+				options: [
+					{ name: 'Exclude', value: 'exclude', description: 'Leave hidden items out' },
+					{ name: 'Include', value: 'include', description: 'Return them with the rest' },
+					{ name: 'Only', value: 'only', description: 'Return only the hidden items' },
+				],
+				default: 'include',
+				description: 'Which hidden items to return; wins over Include Hidden when both are set',
 			},
 			{
 				displayName: 'Include Hidden',
@@ -476,6 +611,20 @@ export const trashOperations: INodeProperties[] = [
 		displayOptions: { show: { resource: ['trash'] } },
 		options: [
 			{
+				name: 'Delete',
+				value: 'delete',
+				description:
+					'Delete items of the trash for good, from Nubbo and from the bucket. This cannot be undone. Big folders are deleted in the background, with their operation IDs in queued. In a team, the key must be created by an owner or admin.',
+				action: 'Delete items from the trash for good',
+			},
+			{
+				name: 'Empty',
+				value: 'empty',
+				description:
+					'Delete everything in the trash of a bucket for good, from Nubbo and from the bucket. This cannot be undone. A big trash is emptied in the background and returns an operation ID. In a team, the key must be created by an owner or admin.',
+				action: 'Empty the trash of a bucket',
+			},
+			{
 				name: 'Get Many',
 				value: 'getAll',
 				description: 'List the items in the trash',
@@ -484,7 +633,8 @@ export const trashOperations: INodeProperties[] = [
 			{
 				name: 'Restore',
 				value: 'restore',
-				description: 'Restore items from the trash to where they were',
+				description:
+					'Restore items from the trash to where they were. A big folder that continues in the background also returns an operation ID.',
 				action: 'Restore items from the trash',
 			},
 		],
@@ -493,7 +643,10 @@ export const trashOperations: INodeProperties[] = [
 ];
 
 export const trashFields: INodeProperties[] = [
-	fileIdsField('trash', ['restore']),
+	fileIdsField('trash', ['delete', 'restore']),
+	locator('bucketId', 'Bucket', 'searchBuckets', showFor('trash', ['empty']), {
+		description: 'The bucket whose trash is emptied',
+	}),
 	...paginationFields(showFor('trash', ['getAll'])),
 	{
 		displayName: 'Filters',

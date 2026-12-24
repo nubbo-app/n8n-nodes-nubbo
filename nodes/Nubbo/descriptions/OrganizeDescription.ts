@@ -20,7 +20,7 @@ export const labelOperations: INodeProperties[] = [
 			{
 				name: 'Delete',
 				value: 'delete',
-				description: 'Delete a label and take it off every file',
+				description: 'Delete a label and take it off every file. This cannot be undone.',
 				action: 'Delete a label',
 			},
 			{
@@ -38,7 +38,7 @@ export const labelOperations: INodeProperties[] = [
 			{
 				name: 'Merge',
 				value: 'merge',
-				description: 'Merge a label into another one, which stays',
+				description: 'Merge a label into another one, which stays. This cannot be undone.',
 				action: 'Merge a label into another',
 			},
 			{
@@ -52,14 +52,16 @@ export const labelOperations: INodeProperties[] = [
 	},
 ];
 
+const colorField: INodeProperties = {
+	displayName: 'Colour',
+	name: 'color',
+	type: 'color',
+	default: '',
+	description: 'A palette colour is picked when it is left out',
+};
+
 const labelFieldOptions: INodeProperties[] = [
-	{
-		displayName: 'Colour',
-		name: 'color',
-		type: 'color',
-		default: '',
-		description: 'A palette colour is picked when it is left out',
-	},
+	colorField,
 	{
 		displayName: 'Description',
 		name: 'description',
@@ -131,6 +133,20 @@ export const projectOperations: INodeProperties[] = [
 				action: 'Add items to a project',
 			},
 			{
+				name: 'Create',
+				value: 'create',
+				description:
+					'Create a project that groups folders and resources from any bucket. Needs a key that reaches the whole space.',
+				action: 'Create a project',
+			},
+			{
+				name: 'Delete',
+				value: 'delete',
+				description:
+					'Delete a project. Its folders, files and resources stay. This cannot be undone. Needs a key that reaches the whole space.',
+				action: 'Delete a project',
+			},
+			{
 				name: 'Get',
 				value: 'get',
 				description: 'Get a project with its folders and resource counts',
@@ -148,6 +164,13 @@ export const projectOperations: INodeProperties[] = [
 				description: 'Take folders and resources out of a project',
 				action: 'Remove items from a project',
 			},
+			{
+				name: 'Update',
+				value: 'update',
+				description:
+					'Change the name or colour of a project, or archive it and bring it back. Needs a key that reaches the whole space.',
+				action: 'Update a project',
+			},
 		],
 		default: 'getAll',
 	},
@@ -158,8 +181,16 @@ export const projectFields: INodeProperties[] = [
 		'projectId',
 		'Project',
 		'searchProjects',
-		showFor('project', ['addItems', 'get', 'removeItems']),
+		showFor('project', ['addItems', 'delete', 'get', 'removeItems', 'update']),
 	),
+	{
+		displayName: 'Name',
+		name: 'name',
+		type: 'string',
+		required: true,
+		default: '',
+		displayOptions: { show: showFor('project', ['create']) },
+	},
 	{
 		displayName: 'Folders',
 		name: 'folders',
@@ -191,13 +222,50 @@ export const projectFields: INodeProperties[] = [
 		],
 	},
 	{
+		displayName: 'Folders',
+		name: 'folders',
+		type: 'fixedCollection',
+		typeOptions: { multipleValues: true },
+		placeholder: 'Add Folder',
+		default: {},
+		displayOptions: { show: showFor('project', ['create']) },
+		options: [
+			{
+				displayName: 'Folder',
+				name: 'folder',
+				values: [
+					{
+						displayName: 'Bucket ID',
+						name: 'bucketId',
+						type: 'string',
+						default: '',
+					},
+					{
+						displayName: 'Folder Path',
+						name: 'path',
+						type: 'string',
+						default: '',
+						description: 'A folder of the bucket',
+					},
+					{
+						displayName: 'Whole Bucket',
+						name: 'wholeBucket',
+						type: 'boolean',
+						default: false,
+						description: 'Whether to add the whole bucket instead of a folder',
+					},
+				],
+			},
+		],
+	},
+	{
 		displayName: 'Resources',
 		name: 'resources',
 		type: 'fixedCollection',
 		typeOptions: { multipleValues: true },
 		placeholder: 'Add Resource',
 		default: {},
-		displayOptions: { show: showFor('project', ['addItems', 'removeItems']) },
+		displayOptions: { show: showFor('project', ['addItems', 'create', 'removeItems']) },
 		options: [
 			{
 				displayName: 'Resource',
@@ -224,6 +292,34 @@ export const projectFields: INodeProperties[] = [
 					},
 				],
 			},
+		],
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: showFor('project', ['create']) },
+		options: [colorField],
+	},
+	{
+		displayName: 'Update Fields',
+		name: 'updateFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: showFor('project', ['update']) },
+		options: [
+			{
+				displayName: 'Archived',
+				name: 'archived',
+				type: 'boolean',
+				default: true,
+				description: 'Whether the project is archived; false brings it back',
+			},
+			colorField,
+			{ displayName: 'Name', name: 'name', type: 'string', default: '' },
 		],
 	},
 	...paginationFields(showFor('project', ['getAll'])),
@@ -298,6 +394,22 @@ export const activityFields: INodeProperties[] = [
 				options: ACTIVITY_TYPE_OPTIONS,
 				default: [],
 				description: 'Every type when empty',
+			},
+			{
+				displayName: 'File Request ID',
+				name: 'inboxId',
+				type: 'string',
+				default: '',
+				description: 'Only the activity of this file request',
+			},
+			{
+				displayName: 'Folder Path',
+				name: 'prefix',
+				type: 'string',
+				default: '',
+				placeholder: 'invoices/',
+				description:
+					'Only activity under this folder, in the bucket of Bucket ID or in any bucket without it',
 			},
 		],
 	},

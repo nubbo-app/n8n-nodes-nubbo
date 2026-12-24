@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0
+
+- **Move**, **Rename** and **Operation › Get** say that a move or a folder rename that continues in the background returns `operationId` and `status` instead of the result. The README shows an example and how to follow it with **Operation › Get**. The output itself is unchanged.
+- The README explains `sourcesLeft`, which **Move** and **Rename** already return when some originals are still in the old place.
+- Temporary `502`, `503` and `504` answers are retried up to five times, with growing waits or after the wait Nubbo asks for. Repeated writes carry an idempotency key, so a change whose answer was lost is not made twice. Deleting a link, file request, gallery, embed, rule or label is not retried.
+- New file actions: **Copy**, **Compress**, **Add to Favorites**, **Remove From Favorites**, **Hide** and **Show**. New trash actions: **Delete** and **Empty**, which cannot be undone. **Operation › Cancel** stops a background operation.
+- **Operation › Wait Until Done** checks a background operation until it ends, up to a maximum wait you set.
+- **Project** can create, update, archive and delete projects.
+- New resources: **Nubbo AI**, **Statistic**, **Team Access**, **Team Invitation** and **Team Member**.
+- **File › Get Many** and **File › Search** filter by favorites and by hidden items, **Activity › Get Many** by file request and folder, and automation rules take a name pattern.
+- **Upload** waits up to 7 minutes when somebody is saving the same file in the Nubbo editor, instead of failing and discarding the uploaded parts.
+- **Upload** with **Replace** sends the file that was there to the trash. **Move**, **Copy** and **Rename** can replace too.
+- **File IDs** no longer stops at 1,000 IDs.
+- **New Activity** and **Activity › Get Many** have new event types for copies and for what guests do in a shared folder.
+
 ## 0.2.7
 
 - In the Nubbo Trigger node, **Folder Path** and **Event Types** are now under **Options**. Saved workflows keep the values they had: the node says so and uses them until you set the option.

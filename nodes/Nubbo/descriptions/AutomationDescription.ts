@@ -1,6 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 
-import { idField, locator, paginationFields, showFor } from './shared';
+import { clearFieldsOption, idField, locator, paginationFields, showFor } from './shared';
 
 export const automationOperations: INodeProperties[] = [
 	{
@@ -19,7 +19,8 @@ export const automationOperations: INodeProperties[] = [
 			{
 				name: 'Delete',
 				value: 'delete',
-				description: 'Delete an automation rule',
+				description:
+					'Delete an automation rule for good. What it already did stays. This cannot be undone.',
 				action: 'Delete an automation rule',
 			},
 			{
@@ -137,6 +138,14 @@ const ruleOptions: INodeProperties[] = [
 		type: 'boolean',
 		default: false,
 		description: 'Whether the mirror action sends to the trash the copies whose original is gone',
+	},
+	{
+		displayName: 'Name Pattern',
+		name: 'namePattern',
+		type: 'string',
+		default: '',
+		placeholder: '*.pdf',
+		description: 'Trash, favorite and hide actions: only the files whose name matches',
 	},
 	{
 		displayName: 'Share Expires In (Days)',
@@ -286,6 +295,7 @@ export const automationFields: INodeProperties[] = [
 				default: false,
 				description: 'Whether files that arrived while the rule was paused are left alone',
 			},
+			clearFieldsOption([{ name: 'Name Pattern', value: 'namePattern' }]),
 		],
 	},
 	...paginationFields(showFor('automation', ['getAll'])),

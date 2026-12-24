@@ -1,4 +1,4 @@
-import { createHash } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 
 import type {
 	IBinaryData,
@@ -15,6 +15,7 @@ import {
 	idempotencyKeyOf,
 	nubboApiRequest,
 	nubboRawRequest,
+	NubboRequestError,
 	toNodeApiError,
 } from './GenericFunctions';
 
@@ -22,6 +23,7 @@ type Readable = Awaited<ReturnType<IExecuteFunctions['helpers']['getBinaryStream
 
 const PART_URL_BATCH = 100;
 const DOWNLOAD_LINK_SECONDS = 900;
+const BEING_SAVED_CODE = 'FILES_RENAME_IN_PROGRESS';
 
 interface UploadStart extends IDataObject {
 	uploadId: string;
@@ -39,6 +41,9 @@ interface PartUrls extends IDataObject {
 type Source =
 	| { size: number; buffer: Buffer }
 	| { size: number; streamOf: () => Promise<Readable> };
+
+export const isBucketRoot = (value: string): boolean =>
+	value.split('/').every((part) => ['', '.'].includes(part.trim()));
 
 export const folderOf = (value: string): string => {
 	const trimmed = value.trim().replace(/^\/+/, '');
@@ -146,7 +151,7 @@ async function sendParts(
 				this,
 				'POST',
 				`/v1/uploads/${encodePath(start.uploadId)}/parts`,
-				{ body: { partNumbers } },
+				{ body: { partNumbers }, repeatable: true },
 			)) as PartUrls;
 			urls = new Map(signed.parts.map((signedPart) => [signedPart.partNumber, signedPart.url]));
 		}
@@ -184,7 +189,7 @@ export async function uploadFile(this: IExecuteFunctions, itemIndex: number): Pr
 			this,
 			'POST',
 			`/v1/buckets/${encodePath(bucketId)}/uploads`,
-			{ body },
+			{ body, idempotencyKey: `n8n:upload:${randomUUID()}` },
 		)) as UploadStart;
 	} catch (error) {
 		throw toNodeApiError.call(this, error, itemIndex);
@@ -206,6 +211,7 @@ export async function uploadFile(this: IExecuteFunctions, itemIndex: number): Pr
 			'POST',
 			`/v1/uploads/${encodePath(start.uploadId)}/complete`,
 			{
+				busyCode: BEING_SAVED_CODE,
 				idempotencyKey: idempotencyKeyOf.call(
 					this,
 					itemIndex,
@@ -214,7 +220,8 @@ export async function uploadFile(this: IExecuteFunctions, itemIndex: number): Pr
 			},
 		)) as IDataObject;
 	} catch (error) {
-		if (start.multipart) {
+		const beingSaved = error instanceof NubboRequestError && error.body.code === BEING_SAVED_CODE;
+		if (start.multipart && !beingSaved) {
 			await nubboRawRequest
 				.call(this, 'DELETE', `/v1/uploads/${encodePath(start.uploadId)}`)
 				.catch((abortError: unknown) => {
@@ -248,7 +255,7 @@ export async function downloadFile(
 		this,
 		'POST',
 		`/v1/files/${encodePath(fileId)}/download-link`,
-		{ body: { expiresIn: DOWNLOAD_LINK_SECONDS } },
+		{ body: { expiresIn: DOWNLOAD_LINK_SECONDS }, repeatable: true },
 	);
 	const url = link.url as string;
 	let response: { body: Readable; headers: Record<string, string | undefined> };
