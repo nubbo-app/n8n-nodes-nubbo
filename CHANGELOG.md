@@ -13,6 +13,7 @@
 - **Upload** waits up to 7 minutes when somebody is saving the same file in the Nubbo editor, instead of failing and discarding the uploaded parts.
 - **Upload** with **Replace** sends the file that was there to the trash. **Move**, **Copy** and **Rename** can replace too.
 - **File IDs** no longer stops at 1,000 IDs.
+- **New Activity** and **Activity › Get Many** have new event types for copies and for what guests do in a shared folder.
 
 ## 0.2.7
 
