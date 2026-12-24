@@ -198,7 +198,7 @@ export const projectFields: INodeProperties[] = [
 		typeOptions: { multipleValues: true },
 		placeholder: 'Add Folder',
 		default: {},
-		displayOptions: { show: showFor('project', ['addItems', 'create', 'removeItems']) },
+		displayOptions: { show: showFor('project', ['addItems', 'removeItems']) },
 		options: [
 			{
 				displayName: 'Folder',
@@ -216,6 +216,43 @@ export const projectFields: INodeProperties[] = [
 						type: 'string',
 						default: '',
 						description: 'A folder of the bucket; empty for the whole bucket',
+					},
+				],
+			},
+		],
+	},
+	{
+		displayName: 'Folders',
+		name: 'folders',
+		type: 'fixedCollection',
+		typeOptions: { multipleValues: true },
+		placeholder: 'Add Folder',
+		default: {},
+		displayOptions: { show: showFor('project', ['create']) },
+		options: [
+			{
+				displayName: 'Folder',
+				name: 'folder',
+				values: [
+					{
+						displayName: 'Bucket ID',
+						name: 'bucketId',
+						type: 'string',
+						default: '',
+					},
+					{
+						displayName: 'Folder Path',
+						name: 'path',
+						type: 'string',
+						default: '',
+						description: 'A folder of the bucket',
+					},
+					{
+						displayName: 'Whole Bucket',
+						name: 'wholeBucket',
+						type: 'boolean',
+						default: false,
+						description: 'Whether to add the whole bucket instead of a folder',
 					},
 				],
 			},

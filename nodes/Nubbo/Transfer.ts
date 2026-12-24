@@ -42,6 +42,9 @@ type Source =
 	| { size: number; buffer: Buffer }
 	| { size: number; streamOf: () => Promise<Readable> };
 
+export const isBucketRoot = (value: string): boolean =>
+	value.split('/').every((part) => ['', '.'].includes(part.trim()));
+
 export const folderOf = (value: string): string => {
 	const trimmed = value.trim().replace(/^\/+/, '');
 	return trimmed === '' || trimmed.endsWith('/') ? trimmed : `${trimmed}/`;

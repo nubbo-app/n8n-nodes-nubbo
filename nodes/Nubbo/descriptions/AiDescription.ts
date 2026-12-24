@@ -193,13 +193,22 @@ export const aiFields: INodeProperties[] = [
 
 	locator('bucketId', 'Bucket', 'searchBuckets', showFor('ai', ['askFolder'])),
 	{
+		displayName: 'Whole Bucket',
+		name: 'wholeBucket',
+		type: 'boolean',
+		default: false,
+		description: 'Whether to ask about the whole bucket instead of a folder',
+		displayOptions: { show: showFor('ai', ['askFolder']) },
+	},
+	{
 		displayName: 'Folder Path',
 		name: 'folderPath',
 		type: 'string',
+		required: true,
 		default: '',
 		placeholder: 'contracts/2026/',
-		description: 'The folder to ask about; empty for the root of the bucket',
-		displayOptions: { show: showFor('ai', ['askFolder']) },
+		description: 'The folder to ask about',
+		displayOptions: { show: { ...showFor('ai', ['askFolder']), wholeBucket: [false] } },
 	},
 	{
 		displayName: 'Question',

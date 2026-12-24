@@ -62,7 +62,7 @@ import {
 	searchListOf,
 	type NubboRequestOptions,
 } from './GenericFunctions';
-import { downloadFile, folderOf, uploadFile } from './Transfer';
+import { downloadFile, folderOf, isBucketRoot, uploadFile } from './Transfer';
 
 type Result = IDataObject | IDataObject[];
 type Handler = (this: IExecuteFunctions, i: number) => Promise<Result>;
@@ -441,7 +441,14 @@ const handlers: Record<string, Record<string, Handler>> = {
 			return await write.call(this, 'POST', '/v1/projects', i, {
 				name: this.getNodeParameter('name', i) as string,
 				...bodyOf(fields),
-				...projectItemsOf.call(this, i),
+				...projectItemsOf.call(this, i, (folder) => {
+					if (!folder.wholeBucket) return chosenFolderOf.call(this, folder.path, i);
+					if (isBucketRoot((folder.path as string) ?? '')) return '';
+					throw new NodeOperationError(this.getNode(), 'Choose a folder or the whole bucket', {
+						description: 'Clear Folder Path, or turn off Whole Bucket',
+						itemIndex: i,
+					});
+				}),
 			});
 		},
 		async delete(i) {
@@ -748,7 +755,9 @@ const handlers: Record<string, Record<string, Handler>> = {
 				i,
 				{
 					bucketId: locatorOf.call(this, 'bucketId', i),
-					path: folderOf(this.getNodeParameter('folderPath', i, '') as string),
+					path: this.getNodeParameter('wholeBucket', i, false)
+						? ''
+						: chosenFolderOf.call(this, this.getNodeParameter('folderPath', i, ''), i),
 					question: this.getNodeParameter('question', i) as string,
 				},
 				{ stopsOnNubboError: true, timeout: AI_TIMEOUT_MS },
@@ -859,14 +868,29 @@ function teamElementOf(this: IExecuteFunctions, i: number): IDataObject {
 	if (element === 'project') return { projectId: locatorOf.call(this, 'projectId', i) };
 	const bucketId = locatorOf.call(this, 'bucketId', i);
 	if (element === 'bucket') return { bucketId };
-	const folder = folderOf(this.getNodeParameter('folder', i, '') as string);
-	if (!folder) {
+	const folder = chosenFolderOf.call(
+		this,
+		this.getNodeParameter('folder', i, ''),
+		i,
+		'Set the folder, or choose Bucket to act on the whole bucket',
+	);
+	return { bucketId, folder };
+}
+
+function chosenFolderOf(
+	this: IExecuteFunctions,
+	value: unknown,
+	i: number,
+	description = 'Set the folder, or turn on Whole Bucket',
+): string {
+	const path = String(value ?? '');
+	if (isBucketRoot(path)) {
 		throw new NodeOperationError(this.getNode(), 'Folder Path is empty', {
-			description: 'Set the folder, or choose Bucket to act on the whole bucket',
+			description,
 			itemIndex: i,
 		});
 	}
-	return { bucketId, folder };
+	return folderOf(path);
 }
 
 function emailsOf(this: IExecuteFunctions, i: number): string[] {
@@ -877,9 +901,13 @@ function emailsOf(this: IExecuteFunctions, i: number): string[] {
 	return emails;
 }
 
-function projectItemsOf(this: IExecuteFunctions, i: number): IDataObject {
+function projectItemsOf(
+	this: IExecuteFunctions,
+	i: number,
+	pathOf = (folder: IDataObject): string => folderOf((folder.path as string) ?? ''),
+): IDataObject {
 	const folders = (this.getNodeParameter('folders.folder', i, []) as IDataObject[]).map(
-		(folder) => ({ bucketId: folder.bucketId, path: folderOf((folder.path as string) ?? '') }),
+		(folder) => ({ bucketId: folder.bucketId, path: pathOf(folder) }),
 	);
 	const resources = this.getNodeParameter('resources.resource', i, []) as IDataObject[];
 	const body: IDataObject = {};
